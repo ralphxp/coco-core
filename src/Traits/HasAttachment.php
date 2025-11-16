@@ -78,11 +78,35 @@ trait HasAttachment
     {
         $attachment = $this->attachments()->findOrFail($attachmentId);
 
+        if(!$attachment->exists){
+            return false;
+        }
+
+        $del = Storage::disk($attachment->storage_type)->delete($attachment->file_path);
+
+        if(!$del){
+            return false;
+        }
+
         if ($force) {
             return $attachment->forceDelete();
         }
 
         return $attachment->delete();
+    }
+
+    public function detach( $label = null): bool
+    {
+        $attachment = $this->attachments()
+            ->when($label, fn($q) => $q->where('label', $label))
+            ->latest()
+            ->first();
+
+        if (!$attachment) {
+            return false;
+        }
+
+        return $this->deleteAttachment($attachment->id);
     }
 
     /**

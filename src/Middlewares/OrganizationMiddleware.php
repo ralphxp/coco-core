@@ -20,7 +20,14 @@ class OrganizationMiddleware
             ->exists();
 
         if (! $exists) {
-            abort(404, "$schemeHost, not found ");
+            if($request->wantsJson()){
+                return response()->json([
+                    'status'=> 'not found',
+                    'message'=> "$schemeHost, not found or registered ",
+                    'data' => []
+                ], 404);
+            }
+            abort(404, "$schemeHost, not found or registered ");
         }
 
         $organization = Organization::where('website', $host)

@@ -2,20 +2,13 @@
 
 namespace Codizium\CocoCore\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
+use App\Models\User;
 
-class Member extends Model
+class Member extends BaseModel
 {
-    use HasFactory;
-
-    protected $table = 'members';
-    public $incrementing = false;
-    protected $keyType = 'string';
 
     protected $fillable = [
-        'id',
+        'user_id',
         'first_name',
         'last_name',
         'email',
@@ -29,18 +22,13 @@ class Member extends Model
         'status',
     ];
 
-    protected static function booted()
-    {
-        static::creating(function ($member) {
-            if (empty($member->id)) {
-                $member->id = (string) Str::uuid();
-            }
-        });
-    }
-
-    // 🔗 Relations
     public function loans()
     {
         return $this->hasMany(\Codizium\LoanModule\Models\Loan::class, 'member_id');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class,'user_id');
     }
 }
