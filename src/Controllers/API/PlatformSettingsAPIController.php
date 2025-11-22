@@ -22,11 +22,7 @@ class PlatformSettingsAPIController extends BaseController
     {
 
         $Organization = \Codizium\CocoCore\Models\Organization::find($id);
-        $Organization->address = $request->input('address');
-        $Organization->city = $request->input('city');
-        $Organization->state = $request->input('state');
-        $Organization->zip = $request->input('zip');
-        $Organization->country = $request->input('country');
+        $Organization->fill($request->input());
         $Organization->save();
 
         return $this->sendSuccess('Organization address updated successfully.');

@@ -27,6 +27,7 @@ return new class extends Migration
             $table->string('country')->default('Nigeria');
 
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

@@ -10,6 +10,7 @@ class Organization extends BaseModel
     use HasFeatures;
 
     protected $table = 'i_organizations';
+    protected $connection = 'mysql';
     protected $fillable = [
         'name',
         'address',
@@ -24,7 +25,7 @@ class Organization extends BaseModel
         'firs_tin',
         'meta_data',
         'type',
-        'connection_type'
+        'database_connection'
     ];
 
     protected $casts = [
@@ -43,6 +44,7 @@ class Organization extends BaseModel
         'website' => 'string',
         'rc_number' => "string",
         'firs_tin' => "string",
-        'meta_data' => "string"
+        'meta_data' => "array",
+        'database_connection' => 'bool'
     ];
 }

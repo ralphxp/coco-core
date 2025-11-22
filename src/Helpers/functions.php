@@ -123,3 +123,32 @@ if(!function_exists('generate_account_number')){
         return $code; 
     }
 }
+
+
+if(!function_exists('switchDatabase'))
+{
+    function switchDatabase(string $database, string $connection = 'mysql'): bool
+    {
+        try {
+            $config = config("database.connections.$connection");
+
+            if (!$config) {
+                throw new \Exception("Database connection [$connection] not found.");
+            }
+            $config['database'] = $database;
+
+            config(["database.connections.$connection" => $config]);
+
+            DB::purge($connection);
+            DB::setDatabaseName($database);
+
+            DB::connection($connection);
+            DB::setDefaultConnection($connection);
+
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error("Dynamic DB switch failed: " . $e->getMessage());
+            throw $e;
+        }
+    }
+}

@@ -12,7 +12,7 @@ class OrganizationAPIController extends BaseController
     {
         $this->orgService = $orgService;
     
-        $this->middleware("auth:sanctum");
+        // $this->middleware("auth:sanctum")->except(['store']);
     }
 
     public function index()

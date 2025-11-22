@@ -2,6 +2,7 @@
 
 namespace Codizium\CocoCore\Controllers;
 
+use Codizium\CocoCore\Enums\ResponseStatus;
 use Illuminate\Routing\Controller;
 use Response;
 use Illuminate\Foundation\Bus\DispatchesJobs;
@@ -366,7 +367,7 @@ abstract class BaseController extends Controller
     }
 
 
-    public function sendError($error, $code = 404, $data = [])
+    public function sendError($error, $code = ResponseStatus::HTTP_NOT_FOUND, $data = [])
     {
         return Response::json(self::makeError($error, $data), $code);
     }
@@ -377,7 +378,7 @@ abstract class BaseController extends Controller
         return Response::json([
             'success' => true,
             'message' => $message
-        ], 200);
+        ], ResponseStatus::HTTP_OK);
     }
 
     public static function makeResponse($message, $data)

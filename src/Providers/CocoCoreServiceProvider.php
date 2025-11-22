@@ -4,8 +4,9 @@ namespace Codizium\CocoCore\Providers;
 
 use Codizium\CocoCore\CocoCore;
 use Illuminate\Support\ServiceProvider;
-
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Models\Role;
 
 class CocoCoreServiceProvider extends ServiceProvider
@@ -21,9 +22,21 @@ class CocoCoreServiceProvider extends ServiceProvider
 
     public function boot()
     {
-        $this->loadRoutesFrom(__DIR__ . '/../../routes/web.php');
+
         $this->loadViewsFrom(__DIR__ . '/../../resources/views', 'coco-core');
         $this->loadMigrationsFrom(__DIR__ . '/../../database/migrations');
+
+        Route::middleware('web')
+            ->group(function () {
+                $this->loadRoutesFrom(__DIR__ . '/../../routes/web.php');
+            });
+
+        // Register API routes
+        Route::prefix('api/'.config('coco.api_prefix', 'v1'))
+            ->middleware('api')
+            ->group(function () {
+                $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
+            });
 
         $this->mergeConfigFrom(
             __DIR__ . '/../../config/coco.php',
@@ -34,7 +47,9 @@ class CocoCoreServiceProvider extends ServiceProvider
             __DIR__ . '/../../config/coco.php' => config_path('coco.php'),
         ], 'coco-config');
 
-        $this->seed_roles();
+        // ❌ DON'T seed roles during boot - it queries the database!
+        // $this->seed_roles();
+
         $this->setFeatures();
     }
 
@@ -46,7 +61,6 @@ class CocoCoreServiceProvider extends ServiceProvider
             'admin',
             'cashier',
             'member',
-            'cashier',
             'auditor',
             'stakeholder',
             'supervisor',
@@ -57,12 +71,24 @@ class CocoCoreServiceProvider extends ServiceProvider
             'accountant'
         ];
 
-        if (Schema::hasTable('roles')) {
+        // Check if we have a database connection set up
+        try {
+            if (!Schema::hasTable('roles')) {
+                \Log::warning('Roles table does not exist, skipping role seeding');
+                return;
+            }
+
             foreach ($roles as $role) {
                 Role::createOrFirst([
-                    'name' => $role
+                    'name' => $role,
+                    'guard_name' => 'web' // Add guard name
                 ]);
             }
+
+            \Log::info('Roles seeded successfully');
+        } catch (\Exception $e) {
+            \Log::warning('Could not seed roles: ' . $e->getMessage());
+            // Don't throw - this is non-critical during boot
         }
     }
 
@@ -74,6 +100,7 @@ class CocoCoreServiceProvider extends ServiceProvider
             'inventory',
             'loan'
         ];
-        
+
+        config(['coco.available_features' => $features]);
     }
 }

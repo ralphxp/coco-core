@@ -16,5 +16,6 @@
         "CocoCore": "Codizium\\CocoCore\\Facades\\CocoCore"
       }
     }
-  }
+  },
+  "version": "dev-main"
 }

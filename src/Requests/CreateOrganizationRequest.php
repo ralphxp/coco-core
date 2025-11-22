@@ -25,10 +25,17 @@ class CreateOrganizationRequest extends FormRequest
             'state' => 'nullable|string|max:255',
             'zip' => 'nullable|string|max:36',
             'website' => 'required|url|max:255|unique:'.Organization::class.',website',
-            'database_connection' => 'nullable|bool',
+            'database_connection' => 'required|bool',
             'meta_data' => 'array',
             'meta_data.database_name'=> 'required|string|max:255|unique:'.Organization::class.',meta_data->database_name',
-            'meta_data.*'=> 'required'
+            'meta_data.*'=> 'required',
+            'description' => 'nullable|string|max:500',
+            // admin user info
+            'admin_email' => 'required|email|max:255|unique:'.\App\Models\User::class.',email',
+            'admin_first_name' => 'required|string|max:255',
+            'admin_last_name' => 'nullable|string|max:255',
+            'admin_password' => 'required|string|min:6',
         ];
+
     }
 }

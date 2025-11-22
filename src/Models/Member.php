@@ -7,6 +7,7 @@ use App\Models\User;
 class Member extends BaseModel
 {
 
+    protected $table = "core_members";
     protected $fillable = [
         'user_id',
         'first_name',
@@ -24,11 +25,11 @@ class Member extends BaseModel
 
     public function loans()
     {
-        return $this->hasMany(\Codizium\LoanModule\Models\Loan::class, 'member_id');
+        return $this->hasMany(\Codizium\LoanModule\Models\Loan::class, 'member_id', 'id');
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class,'user_id');
+        return $this->belongsTo(User::class,'user_id', 'id', 'id');
     }
 }

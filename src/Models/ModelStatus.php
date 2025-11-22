@@ -13,6 +13,7 @@ class ModelStatus extends Model
     use HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'ic_model_status';
+    protected $connection = 'multi_tenancy';
 
     protected $fillable = [
         'is_active',

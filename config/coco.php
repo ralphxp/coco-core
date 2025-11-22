@@ -1,5 +1,6 @@
 <?php
 
+$DIR = getcwd().'/..';
 return [
     "url"=> env('APP_URL', ''),
     'locale' => env('APP_LOCALE', 'en'),
@@ -13,8 +14,10 @@ return [
     // Migrations paths for multi-tenant databases
     'migrations_path' => [
         'database/migrations',
-        '/../coco-core/database/migrations',
-        '/../finance-module/database/migrations',
-        '/../loan-module/database/migrations',
+        $DIR.'/../coco-core/database/migrations',
+        $DIR.'/../finance-module/database/migrations',
+        $DIR.'/../loan-module/database/migrations',
     ],
+
+    "api_prefix" => "v1"
 ];

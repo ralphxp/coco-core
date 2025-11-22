@@ -20,7 +20,7 @@ class Feature extends BaseModel
         'deleted_at' => 'datetime',
         'id' => 'string',
         'name' => 'string',
-        'value' => 'string',
+        'value' => 'boolean',
         'description' => 'string',
         'type' => 'string',
         'metadata' => 'array',

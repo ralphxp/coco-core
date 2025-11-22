@@ -73,6 +73,6 @@ trait HasFeatures
 
     public function hasFeature(string $name): bool
     {
-        return $this->features()->where('name', $name)->exists();
+        return $this->features()->where(['name'=>$name, 'value' => true])->exists();
     }
 }
