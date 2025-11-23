@@ -52,7 +52,7 @@
                             method: 'post',
                             data: data,
                             success: function(res) {
-                                Swal.fire('', 'Successfully received your payment.', 'success');
+                                Swal.fire('', 'Successfully received your payment.', 'success').then(()=>window.location.reload());
                             },
                             error:function(xhr)
                             {
@@ -79,11 +79,11 @@
                             'status': 'cancelled'
                         }
                         $.ajax({
-                            url: "{{ route('fin-api.transactions.store') }}",
+                            url: "{{ route('transactions.store') }}",
                             method: 'post',
                             data: data,
                             success: function(res) {
-                                Swal.fire('', 'Cancelled.', 'warning');
+                                Swal.fire('', 'Cancelled.', 'warning').then(()=>window.location.reload());
                             },
                             error:function(xhr)
                             {
