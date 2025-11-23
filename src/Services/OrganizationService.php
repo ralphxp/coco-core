@@ -49,7 +49,7 @@ class OrganizationService
 
             // Create and migrate instance database
             $this->setupDatabase($db);
-
+            \CocoCore::seed_roles();
             // Create admin user
             $data['organization_id'] = $org->id;
             $data['email'] = $data['admin_email'];
@@ -58,9 +58,6 @@ class OrganizationService
             $data['last_name'] = $data['admin_last_name'] ?? '';
             $user = $this->userService->create($data, true);
             $user?->assignRole('admin');
-
-            \CocoCore::seed_roles();
-            
             // Switch back to central database
             $this->switchDatabase(env('DB_DATABASE'), 'mysql');
             
