@@ -30,6 +30,7 @@
                     metadata: metadata,
                     callback: function(response) {
                         console.log(response);
+                        let callback_url = response.redirecturl;
                         let ref = response.reference;
                         Swal.fire({
                             title: 'Do not referesh.',
@@ -52,10 +53,9 @@
                             method: 'post',
                             data: data,
                             success: function(res) {
-                                Swal.fire('', 'Successfully received your payment.', 'success').then(()=>window.location.reload());
+                                verify_payment(callback_url);
                             },
-                            error:function(xhr)
-                            {
+                            error: function(xhr) {
                                 Swal.fire('', xhr.responseJSON.message, 'error');
                             }
                         });
@@ -83,16 +83,38 @@
                             method: 'post',
                             data: data,
                             success: function(res) {
-                                Swal.fire('', 'Cancelled.', 'warning').then(()=>window.location.reload());
+                                Swal.fire('', 'Cancelled.', 'warning').then(() => window.location
+                                    .reload());
                             },
-                            error:function(xhr)
-                            {
+                            error: function(xhr) {
                                 Swal.fire('', xhr.responseJSON.message, 'error');
                             }
                         });
                     }
                 });
                 handler.openIframe();
+            }
+
+            function verify_payment(callback_url) {
+                Swal.fire({
+                    title: 'Do not referesh.',
+                    html: 'verifying and crediting your account...',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    showConfirmButton: false,
+                    didOpen: () => Swal.showLoading()
+                });
+                $.ajax({
+                    url: callback_url,
+                    method: 'get',
+                    success: function(res) {
+                        Swal.fire('', 'Account credited.', 'success').then(() => window.location
+                            .reload());
+                    },
+                    error: function(xhr) {
+                        Swal.fire('', xhr.responseJSON.message, 'error');
+                    }
+                });
             }
         </script>
     @endpush
