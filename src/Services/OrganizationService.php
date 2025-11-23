@@ -19,7 +19,7 @@ class OrganizationService
         $this->userService = $userService;
         
         // Initialize cPanel service only in production
-        $this->cpanelDb = app()->environment('production') && class_exists(CpanelDatabaseService::class)
+        $this->cpanelDb = config('app.env') == 'production' && class_exists(CpanelDatabaseService::class)
             ? app(CpanelDatabaseService::class)
             : null;
     }
@@ -182,7 +182,7 @@ class OrganizationService
     public function setupDatabase(string $name): bool
     {
         try {
-            $isProduction = app()->environment('production');
+            $isProduction = config('app.env') == 'production' ? true :false;
             
             Log::info("Setting up database", [
                 'database' => $name,
