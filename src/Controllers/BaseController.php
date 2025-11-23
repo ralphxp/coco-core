@@ -367,7 +367,7 @@ abstract class BaseController extends Controller
     }
 
 
-    public function sendError($error, $code = ResponseStatus::HTTP_NOT_FOUND, $data = [])
+    public function sendError($error, $code = 404, $data = [])
     {
         return Response::json(self::makeError($error, $data), $code);
     }
@@ -378,7 +378,7 @@ abstract class BaseController extends Controller
         return Response::json([
             'success' => true,
             'message' => $message
-        ], ResponseStatus::HTTP_OK);
+        ], 200);
     }
 
     public static function makeResponse($message, $data)

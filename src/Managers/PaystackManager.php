@@ -35,10 +35,10 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
         }catch (\Exception $e)
         {
-            return json_decode($e->getMessage(), true);
+            return json_decode($e->getMessage(), false);
         }
     }
 
@@ -46,7 +46,7 @@ class PaystackManager
     {
         $url = $this->baseUrl ."transaction/verify/{$reference}";
         $data = $this->curl->request($url,"GET");
-        $data = json_decode($data, true);
+        $data = json_decode($data, false);
         return $data;
     }
 
@@ -54,7 +54,7 @@ class PaystackManager
     {
         $url = $this->baseUrl . "bank?currency=NGN";
         $res = $this->curl->request($url, 'GET');
-        $data = json_decode($res, true);
+        $data = json_decode($res, false);
         return $data;
     }
 
@@ -63,7 +63,7 @@ class PaystackManager
         $url = $this->baseUrl . "bank/resolve?account_number={$data['account_number']}&bank_code={$data['bank_code']}";
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function createTransferRecipient(array $data)
@@ -72,7 +72,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function bulkTransfer(array $data)
@@ -80,7 +80,7 @@ class PaystackManager
         $url = $this->baseUrl . 'transfer/bulk';
         $data = http_build_query($data);
         $res = $this->curl->request($url,'POST', $data);
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function generateTransferReference(): string
@@ -93,14 +93,14 @@ class PaystackManager
         $url = $this->baseUrl . "transfer";
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function verifyTransfer(string $reference)
     {
         $url = $this->baseUrl . "transfer/verify/{$reference}";
         $res = $this->curl->request($url, 'GET');
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function getPaystack(string $id)
@@ -118,7 +118,7 @@ class PaystackManager
         $url = $this->baseUrl . "bank/resolve?account_number={$data['account_number']}&bank_code={$data['bank_code']}";
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function verifyBVN(array $data)
@@ -132,7 +132,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
         // $res = [
-        //     "status" => true,
+        //     "status" => false,
         //     "message" => "NUBAN successfully created",
         //     "data" => [
         //         "bank" => [
@@ -142,10 +142,10 @@ class PaystackManager
         //         ],
         //         "account_name" => "KAROKART / RHODA CHURCH",
         //         "account_number" => "9930000737",
-        //         "assigned" => true,
+        //         "assigned" => false,
         //         "currency" => "NGN",
         //         "metadata" => null,
-        //         "active" => true,
+        //         "active" => false,
         //         "id" => 253,
         //         "created_at" => "2019-12-12T12:39:04.000Z",
         //         "updated_at" => "2020-01-06T15:51:24.000Z",
@@ -170,7 +170,7 @@ class PaystackManager
         // ];
 
         
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function assignDedicatedAccount(array $data)
@@ -179,7 +179,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function listDedicatedAccounts(array $filters = [])
@@ -190,7 +190,7 @@ class PaystackManager
         }
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function fetchDedicatedAccount(string $accountNumber)
@@ -198,7 +198,7 @@ class PaystackManager
         $url = $this->baseUrl . "dedicated_account/{$accountNumber}";
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function queryDedicatedAccountTransactions(string $accountNumber, array $filters = [])
@@ -210,7 +210,7 @@ class PaystackManager
         }
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function deactivateDedicatedAccount(string $account_id)
@@ -218,7 +218,7 @@ class PaystackManager
         $url = $this->baseUrl . "dedicated_account/{$account_id}";
         $res = $this->curl->request($url, 'DELETE');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function splitDVATransaction(array $data)
@@ -227,7 +227,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url,'POST', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function removeSplitDVATransaction(array $data)
@@ -236,7 +236,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url,'DEL', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
 
@@ -247,7 +247,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function getBanks()
@@ -256,7 +256,7 @@ class PaystackManager
         $url = $this->baseUrl . "dedicated_account/available_providers";
         $res = $this->curl->request($url, 'GET');
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function transfer(array $data)
@@ -264,7 +264,7 @@ class PaystackManager
         $url = $this->baseUrl . "transfer";
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function finalizeTransfer(array $data)
@@ -272,20 +272,20 @@ class PaystackManager
         $url = $this->baseUrl . "transfer/finalize_transfer";
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function fetchTransfer(string $transfer_code)
     {
         $url = $this->baseUrl . "transfer/{$transfer_code}";
         $res = $this->curl->request($url, 'GET');
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     // public function verifyTransfer(string $reference)
     // {
     //     $url = $this->baseUrl . "transfer/verify/{$reference}";
     //     $res = $this->curl->request($url, 'GET');
-    //     return json_decode($res, true);
+    //     return json_decode($res, false);
     // }
 }
