@@ -23,7 +23,7 @@
             function payWithPaystack() {
                 let handler = PaystackPop.setup({
                     key: "{{ env('PAYSTACK_PUBLIC_KEY') }}",
-                    email: 'ralph@coco.ng',
+                    email: "{{ $email }}",
                     amount: {{ $amount * 100 }},
                     currency: '{{ $currency }}',
                     ref: '{{ $reference }}',
