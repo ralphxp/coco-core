@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('file_path')->nullable();
             $table->string('file_url')->nullable();
             $table->string('storage_type')->default('public');
+            $table->foreignUuid('organization_id')->nullable();
             $table->softDeletes();
             $table->timestamps();
         });

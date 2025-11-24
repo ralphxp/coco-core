@@ -33,6 +33,7 @@ return new class extends Migration
             $table->string('id')->primary();
             $table->string('model_id');
             $table->string('model_type');
+            $table->foreignUuid('organization_id')->nullable();
             $table->string('name');
             $table->string('value')->nullable();
             $table->text('description')->nullable();

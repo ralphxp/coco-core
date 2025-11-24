@@ -27,7 +27,7 @@ class CreateOrganizationRequest extends FormRequest
             'website' => 'required|url|max:255|unique:'.Organization::class.',website',
             'database_connection' => 'required|bool',
             'meta_data' => 'array',
-            'meta_data.database_name'=> 'required|string|max:255|unique:'.Organization::class.',meta_data->database_name',
+            'meta_data.database_name'=> 'nullable|string|max:255|unique:'.Organization::class.',meta_data->database_name',
             'meta_data.*'=> 'required',
             'description' => 'nullable|string|max:500',
             // admin user info

@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('i_features', function (Blueprint $table) {
             $table->uuid('id')->primary();
+            $table->foreignUuid('organization_id')->nullable();
             $table->string('name');
             $table->text('value')->nullable();
             $table->text('description')->nullable();

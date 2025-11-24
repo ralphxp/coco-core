@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('core_members', function (Blueprint $table) {
             $table->uuid('id')->primary();
+            $table->foreignUuid('organization_id')->nullable();
             $table->string('first_name', 100);
             $table->string('last_name', 100);
             $table->string('other_names')->nullable();

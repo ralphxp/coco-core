@@ -2,6 +2,8 @@
 
 namespace Codizium\CocoCore\Models;
 
+use Codizium\CocoCore\Scopes\OrganizationScope;
+use Codizium\CocoCore\Traits\BelongsToOrganization;
 use Codizium\CocoCore\Traits\HasArtifact;
 use Codizium\CocoCore\Traits\HasAttachment;
 use Codizium\CocoCore\Traits\HasCuid;
@@ -21,9 +23,14 @@ abstract class BaseModel extends Model
         SoftDeletes,
         HasAttachment,
         HasArtifact,
+        BelongsToOrganization,
         HasStatus;
 
     protected $keyType = 'string';
     protected $primaryKey = 'id';
     public $incrementing = false;
+
+    protected $fillable = ['organization_id'];
+
+    
 }

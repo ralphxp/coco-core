@@ -17,7 +17,7 @@ class OrganizationService
     public function __construct(UserService $userService)
     {
         $this->userService = $userService;
-        
+
         // Initialize cPanel service only in production
         $this->cpanelDb = config('app.env') == 'production' && class_exists(CpanelDatabaseService::class)
             ? app(CpanelDatabaseService::class)
@@ -29,27 +29,30 @@ class OrganizationService
         $user = null;
         try {
             $data['id'] = Str::uuid();
-            $db = Str::slug(Str::uuid()->toString(), '_');
-            
-            if ($data['database_connection'] ?? false && $data['meta_data']) {
-                $db = config('coco.database_prefix', 'cocoty') . 
-                      ($data['meta_data']['database_name'] ?? Str::lower(Str::slug($data['name'], '_')));
-            }
-
-            Log::info("Creating organization", [
-                'name' => $data['name'],
-                'database' => $db,
-                'environment' => app()->environment(),
-            ]);
+            $db = config('database.connections.mysql.database');
 
             $org = Organization::createOrRestore($data);
+            app()->instance(Organization::class, $org);
+            
             $org->setFeatureValue('finance', 'true');
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
             $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
 
-            // Create and migrate instance database
-            $this->setupDatabase($db);
+            if ($data['database_connection'] && $data['meta_data']) {
+                $db = config('coco.database_prefix', 'cocoty') .
+                    ($data['meta_data']['database_name'] ?? Str::lower(Str::slug($data['name'], '_')));
+                Log::info("Creating organization", [
+                    'name' => $data['name'],
+                    'database' => $db,
+                    'environment' => app()->environment(),
+                ]);
+                // Create and migrate instance database
+                $this->setupDatabase($db);
+                \CocoCore::seed_roles();
+            }
+
             \CocoCore::seed_roles();
+
             // Create admin user
             $data['organization_id'] = $org->id;
             $data['email'] = $data['admin_email'];
@@ -58,14 +61,14 @@ class OrganizationService
             $data['last_name'] = $data['admin_last_name'] ?? '';
             $user = $this->userService->create($data, true);
             $user?->assignRole('admin');
+
             // Switch back to central database
             $this->switchDatabase(env('DB_DATABASE'), 'mysql');
-            
+
             Log::info("Organization created successfully", [
                 'id' => $org->id,
                 'database' => $db,
             ]);
-            
         } catch (\Exception $e) {
             Log::error("Organization creation failed", [
                 'name' => $data['name'] ?? 'unknown',
@@ -73,7 +76,7 @@ class OrganizationService
             ]);
             throw $e;
         }
-        
+
         $org->admin = $user;
         return $org;
     }
@@ -164,7 +167,6 @@ class OrganizationService
             }
 
             return true;
-            
         } catch (\Throwable $e) {
             Log::error('=== SWITCH DATABASE FAILED ===', [
                 'database' => $database,
@@ -179,8 +181,8 @@ class OrganizationService
     public function setupDatabase(string $name): bool
     {
         try {
-            $isProduction = config('app.env') == 'production' ? true :false;
-            
+            $isProduction = config('app.env') == 'production' ? true : false;
+
             Log::info("Setting up database", [
                 'database' => $name,
                 'environment' => app()->environment(),
@@ -194,26 +196,25 @@ class OrganizationService
                 if ($isProduction && $this->cpanelDb) {
                     // Production: Use cPanel API to create database
                     Log::info("Creating database via cPanel API", ['database' => $name]);
-                    
+
                     $result = $this->cpanelDb->createDatabase($name);
-                    
+
                     if (!$result['success']) {
                         throw new \Exception(
                             "Failed to create database via cPanel: " . ($result['error'] ?? 'Unknown error')
                         );
                     }
-                    
+
                     Log::info("Database created successfully via cPanel", ['database' => $name]);
-                    
+
                     // Wait for cPanel to process
                     sleep(2);
-                    
                 } else {
                     // Development: Create database directly
                     Log::info("Creating database directly", ['database' => $name]);
-                    
+
                     DB::statement("CREATE DATABASE `$name`");
-                    
+
                     Log::info("Database created successfully", ['database' => $name]);
                 }
             } else {
@@ -226,7 +227,6 @@ class OrganizationService
             Log::info("Database setup complete", ['database' => $name]);
 
             return true;
-            
         } catch (\Throwable $e) {
             Log::error("Database setup failed", [
                 'database' => $name,
@@ -241,16 +241,16 @@ class OrganizationService
     {
         try {
             $isProduction = app()->environment('production');
-            
+
             if ($isProduction && $this->cpanelDb) {
                 // In production, use cPanel API to check existence
                 $exists = $this->cpanelDb->databaseExists($database);
-                
+
                 Log::info('Database existence check (cPanel)', [
                     'database' => $database,
                     'exists' => $exists,
                 ]);
-                
+
                 return $exists;
             } else {
                 // In development, query information_schema
@@ -268,7 +268,6 @@ class OrganizationService
 
                 return $exists;
             }
-            
         } catch (\Exception $e) {
             Log::error('Database check failed', [
                 'database' => $database,
@@ -282,7 +281,7 @@ class OrganizationService
     {
         try {
             Log::info("Running migrations", ['database' => $database]);
-            
+
             // List of migration paths
             $paths = [
                 __DIR__ . '/../../database/migrations',
@@ -298,7 +297,6 @@ class OrganizationService
             \Artisan::call('migrate', ['--force' => true]);
 
             Log::info("Migrations executed successfully", ['database' => $database]);
-            
         } catch (\Throwable $e) {
             Log::error("Migration failed", [
                 'database' => $database,
