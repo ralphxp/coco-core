@@ -2,35 +2,40 @@
 
 namespace Codizium\CocoCore\Models;
 
+use App\Models\User;
 use Codizium\CocoCore\Traits\HasArtifact;
 use Codizium\CocoCore\Traits\HasAttachment;
 use Codizium\CocoCore\Traits\HasCuid;
 use Codizium\CocoCore\Traits\HasFeatures;
 use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Finance\Models\{
+    Deposit,
+    Ledger,
+    Payment,
+    Transaction,
+    Withdrawal
+};
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Permission\Traits\HasPermissions;
 use Spatie\Permission\Traits\HasRoles;
 
-class Organization extends Model
+class Organization extends BaseModel
 {
 
-    use HasFeatures;
     use HasFactory,
         HasCuid,
         HasPermissions,
         HasRoles,
         SoftDeletes,
         HasAttachment,
+        HasFeatures,
         HasArtifact,
         HasStatus;
-
-    protected $keyType = 'string';
-    protected $primaryKey = 'id';
-    public $incrementing = false;
     protected $table = 'i_organizations';
     protected $connection = 'mysql';
+    
     protected $fillable = [
         'name',
         'address',
@@ -52,19 +57,85 @@ class Organization extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
-        'id' => 'string',
-        'name' => 'string',
-        'address' => 'string',
-        'city' => 'string',
-        'state' => 'string',
-        'zip' => 'string',
-        'country' => 'string',
-        'phone' => 'string',
-        'email' => 'string',
-        'website' => 'string',
-        'rc_number' => "string",
-        'firs_tin' => "string",
-        'meta_data' => "array",
+        'meta_data' => 'array',
         'database_connection' => 'bool'
     ];
+
+    /**
+     * returns organizations users
+     * @return \Illuminate\Database\Eloquent\Relations\HasMany<User, Organization>
+     */
+    public function users()
+    {
+        return $this->hasMany(User::class, 'organization_id', 'id');
+    }
+
+    public function members()
+    {
+        return $this->hasMany(Member::class, 'organization_id', 'id');
+    }
+
+    public function deposits()
+    {
+        return $this->hasMany(Deposit::class, 'organization_id', 'id');
+    }
+
+    public function withdrawals()
+    {
+        return $this->hasMany(Withdrawal::class, 'organization_id', 'id');
+    }
+
+    public function transactions()
+    {
+        return $this->hasMany(Transaction::class, 'organization_id', 'id');
+    }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class, 'organization_id', 'id');
+    }
+    public function ledger()
+    {
+        return $this->hasMany(Ledger::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get all management API keys for this organization
+     */
+    public function managementApiKeys()
+    {
+        return $this->hasMany(ManagementApiKey::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get all management audit logs for this organization
+     */
+    public function managementAuditLogs()
+    {
+        return $this->hasMany(ManagementAuditLog::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get all management notifications for this organization
+     */
+    public function managementNotifications()
+    {
+        return $this->hasMany(ManagementNotification::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Scope to filter organizations by type
+     */
+    public function scopeOfType($query, $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    /**
+     * Scope to filter active organizations
+     */
+    public function scopeActive($query)
+    {
+        return $query->whereNull('deleted_at');
+    }
 }

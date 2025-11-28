@@ -4,73 +4,184 @@ namespace Codizium\CocoCore\Controllers\API;
 
 use App\Models\User;
 use Codizium\CocoCore\Controllers\BaseController;
+use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Codizium\CocoCore\Models\Organization;
+use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateUserRequest;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 
 class UserAPIController extends BaseController
 {
+    protected CoreJsonResponse $response;
 
-    public function index() {}
-
-    public function store(Organization $organization, CreateUserRequest $request)
+    public function __construct()
     {
-        $user = User::create([
-            ...$request->validated(),
-            'name' => $request->first_name . ' ' . $request->last_name,
-            'organization_id' => $organization->id
-        ]);
-
-        if ($request->hasFile('avatar')) {
-            $user->attach($request->file('avatar'), 'profile-icon');
-        }
-
-        $user->assignRole($request->roles);
-
-        return $this->sendResponse($user->toArray(), 'User created successfully.');
+        parent::__construct();
+        $this->response = new CoreJsonResponse(null, request());
     }
 
-    public function update(Organization $organization, Request $request, $id)
+    public function index() 
     {
-        $user = User::findOrFail($id);
+        // Return empty collection for now
+        return $this->response->success([], 'Users retrieved successfully');
+    }
 
-        if ($request->hasFile('avatar')) {
-            $user->attach($request->file('avatar'), 'profile-icon');
-        }
-
-        if ($request->password) {
-            $user->update([
-                'password' => bcrypt($request->password)
+    public function store(Organization $organization, CreateUserRequest $request): JsonResponse
+    {
+        try {
+            $user = User::create([
+                ...$request->validated(),
+                'name' => $request->first_name . ' ' . $request->last_name,
+                'organization_id' => $organization->id
             ]);
+
+            if ($request->hasFile('avatar')) {
+                $user->attach($request->file('avatar'), 'profile-icon');
+            }
+
+            $user->assignRole($request->roles);
+
+            return $this->response->created(
+                $user->toArray(),
+                'User created successfully.'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to create user: ' . $e->getMessage(),
+                500,
+                'USER_CREATION_ERROR',
+                [],
+                $e
+            );
         }
-
-        $user->update([
-            ...$request->only(['first_name', 'last_name', 'username', 'email', 'phone']),
-            'name' => $request->first_name . ' ' . $request->last_name,
-        ]);
-
-        $user->removeRole($user->roles->pluck('name')->toArray());
-        $user->assignRole($request->roles);
-
-        return $this->sendSuccess('User updated successfully');
     }
 
-    public function destroy($id)
+    public function update(Organization $organization, Request $request, $id): JsonResponse
     {
-        $user = User::findOrFail($id);
-        $user->deleteOrFail();
+        try {
+            $user = User::findOrFail($id);
 
-        return $this->sendSuccess('User account deleted');
+            if ($request->hasFile('avatar')) {
+                $user->attach($request->file('avatar'), 'profile-icon');
+            }
+
+            if ($request->password) {
+                $user->update([
+                    'password' => bcrypt($request->password)
+                ]);
+            }
+
+            $user->update([
+                ...$request->only(['first_name', 'last_name', 'username', 'email', 'phone']),
+                'name' => $request->first_name . ' ' . $request->last_name,
+            ]);
+
+            $user->removeRole($user->roles->pluck('name')->toArray());
+            $user->assignRole($request->roles);
+
+            return $this->response->success(
+                $user,
+                'User updated successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to update user: ' . $e->getMessage(),
+                500,
+                'USER_UPDATE_ERROR',
+                [],
+                $e
+            );
+        }
     }
 
-    public function lookupUsername(Request $request)
+    public function destroy($id): JsonResponse
     {
-        $user = User::where('username', 'like', '%' . $request->username . '%')->get()->first();
+        try {
+            $user = User::findOrFail($id);
+            $user->deleteOrFail();
 
-        if (!$user) {
-            return $this->sendSuccess('ok');
+            return $this->response->success(
+                null,
+                'User account deleted'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to delete user: ' . $e->getMessage(),
+                500,
+                'USER_DELETION_ERROR',
+                [],
+                $e
+            );
         }
+    }
 
-        return $this->sendError('username taken');
+    public function lookupUsername(Request $request): JsonResponse
+    {
+        try {
+            $user = User::where('username', 'like', '%' . $request->username . '%')->first();
+
+            if (!$user) {
+                return $this->response->success(
+                    ['available' => true],
+                    'Username is available'
+                );
+            }
+
+            return $this->response->error(
+                'Username is already taken',
+                409,
+                'USERNAME_TAKEN'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to check username availability: ' . $e->getMessage(),
+                500,
+                'USERNAME_CHECK_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Get user by ID
+     */
+    public function show(Organization $organization, $id): JsonResponse
+    {
+        try {
+            $user = User::where('organization_id', $organization->id)->findOrFail($id);
+
+            return $this->response->success(
+                $user,
+                'User retrieved successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->notFound('User not found');
+        }
+    }
+
+    /**
+     * List users with pagination
+     */
+    public function list(Organization $organization, Request $request): JsonResponse
+    {
+        try {
+            $perPage = $request->get('per_page', 15);
+            $users = User::where('organization_id', $organization->id)->paginate($perPage);
+
+            return $this->response->success(
+                $users,
+                'Users retrieved successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to retrieve users: ' . $e->getMessage(),
+                500,
+                'USER_LIST_ERROR',
+                [],
+                $e
+            );
+        }
     }
 }

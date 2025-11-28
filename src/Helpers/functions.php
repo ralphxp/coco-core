@@ -2,7 +2,7 @@
 
 use Codizium\CocoCore\CocoCore;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB, Log};
 
 if (!function_exists("coco")) {
 
@@ -147,8 +147,17 @@ if(!function_exists('switchDatabase'))
 
             return true;
         } catch (\Throwable $e) {
-            \Log::error("Dynamic DB switch failed: " . $e->getMessage());
+            Log::error("Dynamic DB switch failed: " . $e->getMessage());
             throw $e;
         }
+    }
+}
+
+if(!function_exists('to_base64'))
+{
+    function to_base64($file, $source = 'url')
+    {
+        // check if source is url then get content
+        
     }
 }

@@ -5,58 +5,190 @@ namespace Codizium\CocoCore\Controllers\API;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use Codizium\CocoCore\Controllers\BaseController;
+use Codizium\CocoCore\Helpers\CoreJsonResponse;
+use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateUserRequest;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 
 class AuthAPIController extends BaseController
 {
+    protected CoreJsonResponse $response;
 
-
-    public function register_user(CreateUserRequest $request)
+    public function __construct()
     {
-        $user = User::create([
-            ...$request->all(),
-            'name' => "{$request->get('first_name')} {$request->get('last_name')}"
-        ]);
-
-        if ($request->hasFile('avatar')) {
-            $user->attach($request->file('avatar'), 'avatar');
-        }
-
-        $user->assignRole($request->input("role"));
-
-        $user->createToken('auth');
-        event(new Registered($user));
-
-        return $this->sendResponse($user, 'User created successfully');
+        parent::__construct();
+        $this->response = new CoreJsonResponse(null, request());
     }
 
-    public function login(LoginRequest $request)
+    public function register_user(CreateUserRequest $request): JsonResponse
     {
-        $fields = $request->validated();
+        try {
+            $validated = $request->validated();
+            
+            $user = User::create([
+                ...$validated,
+                'name' => "{$validated['first_name']} {$validated['last_name']}"
+            ]);
 
-        $user = User::where('email', $fields['email'])->first();
+            if ($request->hasFile('avatar')) {
+                $user->attach($request->file('avatar'), 'avatar');
+            }
 
-        if (!$user || !Hash::check($fields['password'], $user->password)) {
-            return $this->sendError('Bad credentials', 400);
+            $user->assignRole($request->input("role"));
+
+            $user->createToken('auth');
+            event(new Registered($user));
+
+            return $this->response->created(
+                $user,
+                'User registered successfully',
+                [],
+                true // Encrypt sensitive data
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to register user: ' . $e->getMessage(),
+                500,
+                'USER_REGISTRATION_ERROR',
+                [],
+                $e
+            );
         }
-
-        $token = $user->createToken('usertoken')->plainTextToken;
-
-        return $this->sendResponse([
-            'user' => $user,
-            'token' => $token,
-        ], 'success');
     }
 
-    public function logout(Request $request)
+    public function login(LoginRequest $request): JsonResponse
     {
-        $request->user()->tokens()->delete();
+        try {
+            // Check rate limiting
+            $key = 'login_attempts:' . $request->ip();
+            if (RateLimiter::tooManyAttempts($key, 5)) {
+                return $this->response->error(
+                    'Too many login attempts. Please try again later.',
+                    429,
+                    'RATE_LIMIT_EXCEEDED',
+                    ['retry_after' => RateLimiter::availableIn($key)]
+                );
+            }
 
-        return $this->sendSuccess('Logged out');
+            $fields = $request->validated();
+            $user = User::where('email', $fields['email'])->first();
+
+            // Increment rate limiter on failed attempt
+            if (!$user || !Hash::check($fields['password'], $user->password)) {
+                RateLimiter::hit($key);
+                
+                return $this->response->error(
+                    'Invalid email or password.',
+                    401,
+                    'INVALID_CREDENTIALS'
+                );
+            }
+
+            // Clear rate limiter on successful login
+            RateLimiter::clear($key);
+
+            // Create token
+            $token = $user->createToken('auth_coco_token')->plainTextToken;
+
+            return $this->response->success([
+                'user' => $user,
+                'token' => $token,
+                'expires_at' => now()->addDays(30)->toISOString(),
+            ], 'Login successful');
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Login failed: ' . $e->getMessage(),
+                500,
+                'LOGIN_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        try {
+            $request->user()->tokens()->delete();
+
+            return $this->response->success(
+                null,
+                'Logged out successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Logout failed: ' . $e->getMessage(),
+                500,
+                'LOGOUT_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Get current authenticated user
+     */
+    public function me(Request $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            
+            if (!$user) {
+                return $this->response->unauthorized('User not authenticated');
+            }
+
+            return $this->response->success(
+                $user,
+                'User profile retrieved successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to retrieve user profile: ' . $e->getMessage(),
+                500,
+                'USER_PROFILE_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Refresh authentication token
+     */
+    public function refresh(Request $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            
+            if (!$user) {
+                return $this->response->unauthorized('User not authenticated');
+            }
+
+            // Delete existing tokens
+            $user->tokens()->delete();
+            
+            // Create new token
+            $token = $user->createToken('auth_coco_token')->plainTextToken;
+
+            return $this->response->success([
+                'token' => $token,
+                'expires_at' => now()->addDays(30)->toISOString(),
+            ], 'Token refreshed successfully');
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Token refresh failed: ' . $e->getMessage(),
+                500,
+                'TOKEN_REFRESH_ERROR',
+                [],
+                $e
+            );
+        }
     }
 }

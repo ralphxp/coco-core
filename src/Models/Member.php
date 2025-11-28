@@ -3,11 +3,18 @@
 namespace Codizium\CocoCore\Models;
 
 use App\Models\User;
+use Codizium\CocoCore\Enums\KycStatus;
 
 class Member extends BaseModel
 {
 
     protected $table = "core_members";
+
+    protected $casts = [
+        'kyc_status' => KycStatus::class,
+        'kyc_submitted_at' => 'datetime',
+        'kyc_verified_at' => 'datetime',
+    ];
     protected $fillable = [
         'user_id',
         'first_name',
@@ -21,6 +28,26 @@ class Member extends BaseModel
         'state',
         'country',
         'status',
+        // KYC Fields
+        'kyc_status',
+        'bvn',
+        'nin',
+        'voters_card_number',
+        'voters_card_state',
+        'voters_card_lga',
+        'proof_of_address_type',
+        'proof_of_address_document_path',
+        'next_of_kin_name',
+        'next_of_kin_relationship',
+        'next_of_kin_phone',
+        'next_of_kin_address',
+        'id_document_path',
+        'utility_bill_path',
+        'bank_statement_path',
+        'kyc_submitted_at',
+        'kyc_verified_at',
+        'kyc_rejection_reason',
+        'kyc_verified_by',
     ];
 
     public function loans()
@@ -31,5 +58,26 @@ class Member extends BaseModel
     public function user()
     {
         return $this->belongsTo(User::class,'user_id', 'id', 'id');
+    }
+
+    public function kycVerifier()
+    {
+        return $this->belongsTo(User::class, 'kyc_verified_by', 'id');
+    }
+
+    // KYC Helper methods
+    public function isKycVerified()
+    {
+        return $this->kyc_status === KycStatus::VERIFIED;
+    }
+
+    public function isKycPending()
+    {
+        return $this->kyc_status === KycStatus::PENDING;
+    }
+
+    public function isKycRejected()
+    {
+        return $this->kyc_status === KycStatus::REJECTED;
     }
 }

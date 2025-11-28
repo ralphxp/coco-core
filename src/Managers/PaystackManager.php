@@ -42,12 +42,74 @@ class PaystackManager
         }
     }
 
-    public function verifyTransaction($reference)
+    public function verifyTransaction($reference, $maxRetries = 3, $initialDelay = 1)
     {
-        $url = $this->baseUrl ."transaction/verify/{$reference}";
-        $data = $this->curl->request($url,"GET");
-        $data = json_decode($data, false);
-        return $data;
+        $attempts = 0;
+        $delay = $initialDelay;
+
+        while ($attempts < $maxRetries) {
+            try {
+                $url = $this->baseUrl ."transaction/verify/{$reference}";
+                $data = $this->curl->request($url,"GET");
+                $response = json_decode($data, false);
+
+                // Check if the response indicates success
+                if ($response && isset($response->status) && $response->status === true) {
+                    return $response;
+                }
+
+                // If verification failed but API responded, don't retry
+                if ($response && isset($response->status) && $response->status === false) {
+                    \Log::warning('Paystack verification failed', [
+                        'reference' => $reference,
+                        'response' => $response,
+                        'attempt' => $attempts + 1
+                    ]);
+                    return $response;
+                }
+
+                // If we get here, it's likely a network or API error, so retry
+                $attempts++;
+                if ($attempts < $maxRetries) {
+                    \Log::info('Paystack verification retry', [
+                        'reference' => $reference,
+                        'attempt' => $attempts,
+                        'delay' => $delay
+                    ]);
+                    sleep($delay);
+                    $delay *= 2; // Exponential backoff
+                }
+
+            } catch (\Exception $e) {
+                $attempts++;
+                \Log::error('Paystack verification exception', [
+                    'reference' => $reference,
+                    'attempt' => $attempts,
+                    'error' => $e->getMessage(),
+                    'delay' => $delay
+                ]);
+
+                if ($attempts < $maxRetries) {
+                    sleep($delay);
+                    $delay *= 2; // Exponential backoff
+                } else {
+                    // Max retries reached, return error response
+                    return (object) [
+                        'status' => false,
+                        'message' => 'Verification failed after maximum retries',
+                        'data' => null,
+                        'error' => $e->getMessage()
+                    ];
+                }
+            }
+        }
+
+        // This should not be reached, but just in case
+        return (object) [
+            'status' => false,
+            'message' => 'Verification failed after maximum retries',
+            'data' => null
+        ];
     }
 
     public function listNUBAN()
@@ -96,11 +158,72 @@ class PaystackManager
         return json_decode($res, false);
     }
 
-    public function verifyTransfer(string $reference)
+    public function verifyTransfer(string $reference, $maxRetries = 3, $initialDelay = 1)
     {
-        $url = $this->baseUrl . "transfer/verify/{$reference}";
-        $res = $this->curl->request($url, 'GET');
-        return json_decode($res, false);
+        $attempts = 0;
+        $delay = $initialDelay;
+
+        while ($attempts < $maxRetries) {
+            try {
+                $url = $this->baseUrl . "transfer/verify/{$reference}";
+                $res = $this->curl->request($url, 'GET');
+                $response = json_decode($res, false);
+
+                // Check if the response indicates success
+                if ($response && isset($response->status) && $response->status === true) {
+                    return $response;
+                }
+
+                // If transfer verification failed but API responded, don't retry
+                if ($response && isset($response->status) && $response->status === false) {
+                    \Log::warning('Paystack transfer verification failed', [
+                        'reference' => $reference,
+                        'response' => $response,
+                        'attempt' => $attempts + 1
+                    ]);
+                    return $response;
+                }
+
+                // Network or API error, retry
+                $attempts++;
+                if ($attempts < $maxRetries) {
+                    \Log::info('Paystack transfer verification retry', [
+                        'reference' => $reference,
+                        'attempt' => $attempts,
+                        'delay' => $delay
+                    ]);
+                    sleep($delay);
+                    $delay *= 2;
+                }
+
+            } catch (\Exception $e) {
+                $attempts++;
+                \Log::error('Paystack transfer verification exception', [
+                    'reference' => $reference,
+                    'attempt' => $attempts,
+                    'error' => $e->getMessage(),
+                    'delay' => $delay
+                ]);
+
+                if ($attempts < $maxRetries) {
+                    sleep($delay);
+                    $delay *= 2;
+                } else {
+                    return (object) [
+                        'status' => false,
+                        'message' => 'Transfer verification failed after maximum retries',
+                        'data' => null,
+                        'error' => $e->getMessage()
+                    ];
+                }
+            }
+        }
+
+        return (object) [
+            'status' => false,
+            'message' => 'Transfer verification failed after maximum retries',
+            'data' => null
+        ];
     }
 
     public function getPaystack(string $id)
@@ -288,4 +411,125 @@ class PaystackManager
     //     $res = $this->curl->request($url, 'GET');
     //     return json_decode($res, false);
     // }
+
+    /**
+     * Handle verification failure with rollback and alerting
+     */
+    public function handleVerificationFailure(string $reference, string $type = 'transaction', array $transactionData = [])
+    {
+        \Log::error("Paystack {$type} verification failed", [
+            'reference' => $reference,
+            'type' => $type,
+            'transaction_data' => $transactionData,
+            'timestamp' => now()
+        ]);
+
+        // Send alert for persistent failures (could integrate with notification system)
+        $this->sendFailureAlert($reference, $type, $transactionData);
+
+        // Return failure response for controller to handle rollback
+        return [
+            'status' => false,
+            'message' => "Paystack {$type} verification failed",
+            'reference' => $reference,
+            'requires_rollback' => true,
+            'alert_sent' => true
+        ];
+    }
+
+    /**
+     * Send alert for verification failures
+     */
+    private function sendFailureAlert(string $reference, string $type, array $transactionData = [])
+    {
+        // This could be enhanced to send emails, Slack notifications, etc.
+        \Log::critical("ALERT: Paystack {$type} verification failure requires attention", [
+            'reference' => $reference,
+            'type' => $type,
+            'transaction_data' => $transactionData,
+            'timestamp' => now(),
+            'severity' => 'high'
+        ]);
+
+        // TODO: Implement actual notification system (email, SMS, Slack, etc.)
+        // Example: Notification::route('slack', config('services.slack.webhook'))
+        //     ->notify(new PaystackFailureAlert($reference, $type, $transactionData));
+    }
+
+    /**
+     * Check if verification response indicates a permanent failure
+     */
+    public function isPermanentFailure($response): bool
+    {
+        if (!$response || !isset($response->status)) {
+            return false; // Network error, might be temporary
+        }
+
+        // Paystack specific permanent failure indicators
+        $permanentErrors = [
+            'Transaction not found',
+            'Invalid transaction reference',
+            'Transaction has expired',
+            'Transaction was declined'
+        ];
+
+        if (isset($response->message) && in_array($response->message, $permanentErrors)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Enhanced initialize payment with timeout and retry
+     */
+    public function initializePaymentWithRetry(array $data, $maxRetries = 2, $timeout = 30)
+    {
+        $attempts = 0;
+
+        while ($attempts < $maxRetries) {
+            try {
+                // Set timeout for the request
+                $this->curl->setTimeout($timeout);
+
+                $result = $this->initializePayment($data);
+
+                if ($result && isset($result->status) && $result->status === true) {
+                    return $result;
+                }
+
+                $attempts++;
+                if ($attempts < $maxRetries) {
+                    \Log::info('Paystack payment initialization retry', [
+                        'attempt' => $attempts,
+                        'data' => $data
+                    ]);
+                    sleep(1); // Short delay before retry
+                }
+
+            } catch (\Exception $e) {
+                $attempts++;
+                \Log::error('Paystack payment initialization exception', [
+                    'attempt' => $attempts,
+                    'error' => $e->getMessage(),
+                    'data' => $data
+                ]);
+
+                if ($attempts < $maxRetries) {
+                    sleep(1);
+                } else {
+                    return (object) [
+                        'status' => false,
+                        'message' => 'Payment initialization failed after retries',
+                        'error' => $e->getMessage()
+                    ];
+                }
+            }
+        }
+
+        return (object) [
+            'status' => false,
+            'message' => 'Payment initialization failed after maximum retries'
+        ];
+    }
 }

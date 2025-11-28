@@ -12,7 +12,7 @@ class CreateUserRequest extends FormRequest
     {
         return [
             'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string:max:255',
+            'last_name' => 'required|string|max:255',
             'username' => 'nullable|string|lowercase|max:255|unique:' . User::class . ',username',
             'meta_info' => 'nullable|array',
             'phone' => 'nullable|string|max:100|unique:' . User::class . ',phone',

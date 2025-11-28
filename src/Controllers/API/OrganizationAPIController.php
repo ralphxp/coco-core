@@ -2,57 +2,145 @@
 namespace Codizium\CocoCore\Controllers\API;
 
 use Codizium\CocoCore\Controllers\BaseController;
+use Codizium\CocoCore\Helpers\CoreJsonResponse;
+use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateOrganizationRequest;
 use Codizium\CocoCore\Services\OrganizationService;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 
 class OrganizationAPIController extends BaseController
 {
     protected OrganizationService $orgService;
+    protected CoreJsonResponse $response;
+
     public function __construct(OrganizationService $orgService)
     {
+        parent::__construct();
         $this->orgService = $orgService;
-    
+        $this->response = new CoreJsonResponse(null, request());
+        
         // $this->middleware("auth:sanctum")->except(['store']);
     }
 
-    public function index()
+    public function index(): JsonResponse
     {
-        $orgs = $this->orgService->all();
-        return $this->sendResponse($orgs, "Organizations retrieved successfully");
-    }
-
-    public function show($id)
-    {
-        $org = $this->orgService->find($id);
-        return $this->sendResponse($org, "Organization retrieved successfully");
-    }
-
-    public function store(CreateOrganizationRequest $request)
-    {
-        $org = $this->orgService->create($request->all());
-
-        if($request->hasFile('logo')) {
-            $org->attach($request->file('logo'), 'logo');
+        try {
+            $orgs = $this->orgService->all();
+            return $this->response->success($orgs, "Organizations retrieved successfully");
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to retrieve organizations: ' . $e->getMessage(),
+                500,
+                'ORGANIZATION_LIST_ERROR',
+                [],
+                $e
+            );
         }
-
-        return $this->sendResponse($org, "Organization created successfully");
     }
 
-    public function update($id, CreateOrganizationRequest $request)
+    public function show($id): JsonResponse
     {
-        $org = $this->orgService->update($id, $request->all());
-
-        if($request->hasFile('logo')) {
-            $org->detach('logo');
-            $org->attach($request->file('logo'), 'logo');
+        try {
+            $org = $this->orgService->find($id);
+            return $this->response->success($org, "Organization retrieved successfully");
+        } catch (\Exception $e) {
+            return $this->response->notFound('Organization not found');
         }
-
-        return $this->sendResponse($org, "Organization updated successfully");
     }
 
-    public function destroy($id)
+    public function store(CreateOrganizationRequest $request): JsonResponse
     {
-        $this->orgService->delete($id);
-        return $this->sendSuccess("Organization deleted successfully");
+        try {
+            $org = $this->orgService->create($request->all());
+
+            if($request->hasFile('logo')) {
+                $org->attach($request->file('logo'), 'logo');
+            }
+
+            return $this->response->created(
+                $org,
+                "Organization created successfully"
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to create organization: ' . $e->getMessage(),
+                500,
+                'ORGANIZATION_CREATION_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    public function update($id, CreateOrganizationRequest $request): JsonResponse
+    {
+        try {
+            $org = $this->orgService->update($id, $request->all());
+
+            if($request->hasFile('logo')) {
+                $org->detach('logo');
+                $org->attach($request->file('logo'), 'logo');
+            }
+
+            return $this->response->success(
+                $org,
+                "Organization updated successfully"
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to update organization: ' . $e->getMessage(),
+                500,
+                'ORGANIZATION_UPDATE_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        try {
+            $this->orgService->delete($id);
+            return $this->response->success(
+                null,
+                "Organization deleted successfully"
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to delete organization: ' . $e->getMessage(),
+                500,
+                'ORGANIZATION_DELETION_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Get organization statistics
+     */
+    public function statistics($id): JsonResponse
+    {
+        try {
+            $org = $this->orgService->find($id);
+            
+            // Calculate some basic statistics
+            $stats = [
+                'total_users' => $org->users()->count(),
+                'total_members' => $org->members()->count(),
+                'total_artifacts' => $org->artifacts()->count(),
+                'total_features' => $org->features()->count(),
+                'created_at' => $org->created_at,
+                'updated_at' => $org->updated_at,
+            ];
+
+            return $this->response->success(
+                $stats,
+                "Organization statistics retrieved successfully"
+            );
+        } catch (\Exception $e) {
+            return $this->response->notFound('Organization not found');
+        }
     }
 }
