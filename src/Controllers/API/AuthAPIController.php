@@ -95,11 +95,11 @@ class AuthAPIController extends BaseController
 
             // Create token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-
+            
             return $this->response->success([
                 'user' => $user,
                 'token' => $token,
-                'expires_at' => now()->addDays(30)->toISOString(),
+                'expires_at' => now()->addMinutes(2)->toISOString(),
             ], 'Login successful');
         } catch (\Exception $e) {
             return $this->response->error(
@@ -166,26 +166,46 @@ class AuthAPIController extends BaseController
     {
         try {
             $user = $request->user();
-            
+
             if (!$user) {
                 return $this->response->unauthorized('User not authenticated');
             }
 
-            // Delete existing tokens
-            $user->tokens()->delete();
-            
+            // Delete current token only
+            $request->user()->currentAccessToken()->delete();
+
             // Create new token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-
+            \Log::info('User token ='. $token);
             return $this->response->success([
                 'token' => $token,
-                'expires_at' => now()->addDays(30)->toISOString(),
+                'expires_at' => now()->addMinutes(2)->toISOString(),
             ], 'Token refreshed successfully');
         } catch (\Exception $e) {
             return $this->response->error(
                 'Token refresh failed: ' . $e->getMessage(),
                 500,
                 'TOKEN_REFRESH_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Get CSRF token
+     */
+    public function csrfToken(Request $request): JsonResponse
+    {
+        try {
+            return $this->response->success([
+                'csrf_token' => csrf_token(),
+            ], 'CSRF token retrieved successfully');
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to retrieve CSRF token: ' . $e->getMessage(),
+                500,
+                'CSRF_TOKEN_ERROR',
                 [],
                 $e
             );

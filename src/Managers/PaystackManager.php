@@ -18,6 +18,15 @@ class PaystackManager
         $this->curl->setHeader('Cache-Control', 'no-cache');
     }
 
+    public function verifyHeader(): bool
+    {
+        $payload = request()->getContent();
+        $signature = request()->headers->get('x-paystack-signature');
+        $secret = env('PAYSTACK_SECRET_KEY', 'sk_test_xxxxxxxxxxxxxxxxxxxxx');
+        $expectedSignature = hash_hmac('sha512', $payload, $secret);
+        return hash_equals($expectedSignature, $signature);
+    }
+
     public function healthCheck()
     {
         $req = $this->curl->request($this->baseUrl, 'GET');

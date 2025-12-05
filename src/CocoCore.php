@@ -53,4 +53,16 @@ class CocoCore
             }
         }
     }
+
+    public function org_settings()
+    {
+        return [
+            'cr_org_allow_inapp_member_sinup'=> false,
+            'cr_org_allow_devidence_balance'=> true,
+            'cr_org_allow_loans_application'=> false,
+            'cr_org_allow_multiple_loan_applications'=> false,
+            'cr_org_allow_mfa_inapp' => false,
+
+        ];
+    }
 }

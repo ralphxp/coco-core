@@ -401,7 +401,7 @@ class MemberAPIController extends BaseController
     /**
      * Handle KYC file uploads
      */
-    private function handleKycFileUploads($user, User $user, Request $request, bool $required = true): array
+    private function handleKycFileUploads( User $user, Request $request, bool $required = true): array
     {
         $uploadedFiles = [];
 

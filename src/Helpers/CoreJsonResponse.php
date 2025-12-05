@@ -118,7 +118,7 @@ class CoreJsonResponse
     public function success(
         mixed $data = null,
         string $message = 'Operation completed successfully',
-        int $statusCode = ResponseStatus::HTTP_OK->value,
+        int $statusCode = 200,
         array $headers = [],
         bool $encryptPayload = false
     ): JsonResponse {
@@ -136,7 +136,7 @@ class CoreJsonResponse
         }
 
         // Add pagination info if data is paginated
-        if ($data && method_exists($data, 'toArray')) {
+        if ($data && !is_array($data) && method_exists($data, 'toArray')) {
             $arrayData = $data->toArray();
             if (isset($arrayData['data'])) {
                 $responseData['pagination'] = [
@@ -166,7 +166,7 @@ class CoreJsonResponse
      */
     public function error(
         string $message = 'An error occurred',
-        int $statusCode = ResponseStatus::HTTP_BAD_REQUEST->value,
+        int $statusCode = 400,
         string $errorCode = 'GENERIC_ERROR',
         array $errors = [],
         ?Throwable $exception = null,
@@ -383,7 +383,9 @@ class CoreJsonResponse
 
         // Add rate limiting headers if available
         if ($this->request && method_exists($this->request, 'route')) {
-            $rateLimit = $this->request->route()->computedMiddlewareContains('throttle') ? true : false;
+            $rateLimit = collect($this->request->route()->middleware())->contains(function ($middleware) {
+                return str_starts_with($middleware, 'throttle');
+            });
             if ($rateLimit) {
                 $responseHeaders['X-Rate-Limit-Applied'] = 'true';
             }
