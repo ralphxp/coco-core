@@ -93,6 +93,7 @@ class AuthAPIController extends BaseController
             // Clear rate limiter on successful login
             RateLimiter::clear($key);
 
+
             // Create token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
             
@@ -170,6 +171,7 @@ class AuthAPIController extends BaseController
             if (!$user) {
                 return $this->response->unauthorized('User not authenticated');
             }
+            // $user->tokens->delete();
 
             // Delete current token only
             $request->user()->currentAccessToken()->delete();

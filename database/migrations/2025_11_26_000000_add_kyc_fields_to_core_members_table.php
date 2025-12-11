@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('core_members', function (Blueprint $table) {
             // KYC Status
-            $table->enum('kyc_status', ['pending', 'verified', 'rejected', 'in_review'])->default('pending')->change();
+            $table->enum('kyc_status', ['pending', 'verified', 'rejected', 'in_review'])->default('pending');
 
             // Bank Verification Number
             // $table->string('bvn', 11)->nullable();
