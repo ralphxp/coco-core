@@ -8,11 +8,13 @@ use Codizium\CocoCore\Controllers\BaseController;
 use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateUserRequest;
+use Codizium\CocoCore\Resources\UserResource;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -46,7 +48,7 @@ class AuthAPIController extends BaseController
             event(new Registered($user));
 
             return $this->response->created(
-                $user,
+                (new UserResource($user))->toArray($request),
                 'User registered successfully',
                 [],
                 true // Encrypt sensitive data
@@ -93,12 +95,14 @@ class AuthAPIController extends BaseController
             // Clear rate limiter on successful login
             RateLimiter::clear($key);
 
+            // Clear existing tokens
+            $user->tokens()->delete();
 
             // Create token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
             
             return $this->response->success([
-                'user' => $user,
+                'user' => (new UserResource($user))->toArray($request),
                 'token' => $token,
                 'expires_at' => now()->addMinutes(2)->toISOString(),
             ], 'Login successful');
@@ -146,7 +150,7 @@ class AuthAPIController extends BaseController
             }
 
             return $this->response->success(
-                $user,
+                (new UserResource($user))->toArray($request),
                 'User profile retrieved successfully'
             );
         } catch (\Exception $e) {
@@ -178,7 +182,7 @@ class AuthAPIController extends BaseController
 
             // Create new token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-            \Log::info('User token ='. $token);
+            Log::info('User token ='. $token);
             return $this->response->success([
                 'token' => $token,
                 'expires_at' => now()->addMinutes(2)->toISOString(),

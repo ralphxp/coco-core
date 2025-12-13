@@ -8,6 +8,8 @@ use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Codizium\CocoCore\Models\Organization;
 use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateUserRequest;
+use Codizium\CocoCore\Resources\UserResource;
+use Illuminate\Database\Eloquent\Attributes\UseResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -21,10 +23,11 @@ class UserAPIController extends BaseController
         $this->response = new CoreJsonResponse(null, request());
     }
 
-    public function index() 
+    public function index(Organization $org, Request $request)
     {
-        // Return empty collection for now
-        return $this->response->success([], 'Users retrieved successfully');
+        $users = $org->users;
+
+        return $this->response->success(UserResource::collection($users)->toArray($request), 'Users retrieved successfully');
     }
 
     public function store(Organization $organization, CreateUserRequest $request): JsonResponse

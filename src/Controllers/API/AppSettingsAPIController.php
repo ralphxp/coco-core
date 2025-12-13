@@ -6,6 +6,7 @@ use Codizium\CocoCore\Controllers\BaseController;
 use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Codizium\CocoCore\Models\Organization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class AppSettingsAPIController extends BaseController
 {
@@ -18,12 +19,12 @@ class AppSettingsAPIController extends BaseController
      * Default application settings configuration
      * This array defines all available settings with their default values
      */
-    private function getDefaultSettings(): array
+    private function getDefaultSettings($org = null): array
     {
         return [
             // General Application Settings
             'app_name' => [
-                'value' => 'Coco Core',
+                'value' => $org?->name ?? "Co-Manager",
                 'type' => 'string',
                 'description' => 'Application name displayed in UI'
             ],
@@ -231,35 +232,139 @@ class AppSettingsAPIController extends BaseController
         ];
     }
 
+    private function getDefaultFeatures(Organization $org): array
+    {
+        return [
+            'virtual_account' => [
+                'name' => "virtual_account",
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'deposit' => [
+                'name' => 'deposit',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'withdrawal' => [
+                'name' => 'withdrawal',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'payment' => [
+                'name' => 'payment',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'transfer' => [
+                'name' => 'transfer',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'invoice' => [
+                'name' => 'invoice',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'invoice'
+            ],
+            'invoice_template' => [
+                'name' => 'invoice_template',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'invoice'
+            ],
+            'products' => [
+                'name' => 'products',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'products_services'
+            ],
+            'services' => [
+                'name' => 'services',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'products_services'
+            ],
+            'customers' => [
+                'name' => 'customers',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'sales'
+            ],
+            'suppliers' => [
+                'name' => 'suppliers',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'sales'
+            ],
+            'expenses' => [
+                'name' => 'expenses',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'incomes' => [
+                'name' => 'incomes',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ],
+            'bank_accounts' => [
+                'name' => 'bank_accounts',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'finance'
+            ]
+
+        ];
+    }
+
     /**
      * Get comprehensive application settings
      * Returns all settings with their current values (stored or default)
      */
     public function index(Organization $organization)
-    {
+    {   
         try {
-            $defaultSettings = $this->getDefaultSettings();
-            $settings = [];
+            $defaultSettings = $this->getDefaultSettings($organization);
+            $defaultFeatures = $this->getDefaultFeatures($organization);
+            $settings = Cache::remember('settings:' . $organization->name, 24 * 60 * 60, function () use ($organization, $defaultSettings) {
+                return array_map(function ($settingName, $settingConfig) use ($organization) {
+                    $storedValue = $organization->getArtifactValue($settingName);
+                    $currentValue = $storedValue !== null ? $this->castValue($storedValue, $settingConfig['type']) : $settingConfig['value'];
+                    return [
+                        'name' => $settingName,
+                        'value' => $currentValue,
+                        'default_value' => $settingConfig['value'],
+                        'type' => $settingConfig['type'],
+                        'description' => $settingConfig['description'],
+                        'is_custom' => $storedValue !== null,
+                        'is_default' => $storedValue === null
+                    ];
+                }, array_keys($defaultSettings), array_values($defaultSettings));
+            });
 
-            foreach ($defaultSettings as $settingName => $settingConfig) {
-                // Try to get the stored value from artifacts
-                $storedValue = $organization->getArtifactValue($settingName);
-                
-                // Use stored value if exists, otherwise use default
-                $currentValue = $storedValue !== null ? $this->castValue($storedValue, $settingConfig['type']) : $settingConfig['value'];
-                
-                $settings[$settingName] = [
-                    'name' => $settingName,
-                    'value' => $currentValue,
-                    'default_value' => $settingConfig['value'],
-                    'type' => $settingConfig['type'],
-                    'description' => $settingConfig['description'],
-                    'is_custom' => $storedValue !== null,
-                    'is_default' => $storedValue === null
-                ];
-            }
+            $features = Cache::remember('features:' . $organization->name, 24 * 60 * 60, function () use ($organization, $defaultFeatures) {
+                return array_map(function ($settingName, $settingConfig) use ($organization) {
+                    $storedValue = $organization->getFeatureValue($settingName);
+                    $currentValue = $storedValue !== null ? $this->castValue($storedValue, $settingConfig['type']) : $settingConfig['value'];
+                    return [
+                        'name' => $settingName,
+                        'value' => $currentValue,
+                        'default_value' => $settingConfig['value'],
+                        'type' => $settingConfig['type'],
+                    ];
+                }, array_keys($defaultFeatures), array_values($defaultFeatures));
+            });
 
-            return $this->response->success($settings, 'Application settings retrieved successfully');
+            return $this->response->success([
+                'settings' => $settings,
+                'features' => $features
+            ], 'Application settings retrieved successfully');
         } catch (\Exception $e) {
             return $this->response->error('Failed to retrieve settings: ' . $e->getMessage(), 500);
         }
@@ -272,7 +377,7 @@ class AppSettingsAPIController extends BaseController
     {
         try {
             $defaultSettings = $this->getDefaultSettings();
-            
+
             if (!isset($defaultSettings[$settingName])) {
                 return $this->sendError("Setting '{$settingName}' not found", 404);
             }
@@ -321,7 +426,7 @@ class AppSettingsAPIController extends BaseController
                 }
 
                 $settingConfig = $defaultSettings[$settingName];
-                
+
                 // Validate the value type
                 if (!$this->validateValueType($value, $settingConfig['type'])) {
                     $errors[] = "Invalid value type for setting '{$settingName}'. Expected: {$settingConfig['type']}";
@@ -366,7 +471,7 @@ class AppSettingsAPIController extends BaseController
     {
         try {
             $defaultSettings = $this->getDefaultSettings();
-            
+
             if (!isset($defaultSettings[$settingName])) {
                 return $this->sendError("Setting '{$settingName}' not found", 404);
             }

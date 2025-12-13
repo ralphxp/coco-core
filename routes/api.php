@@ -21,19 +21,21 @@ Route::middleware(['throttle:codizium_core', 'guest'])
         Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
         // });
     });
+    // Route::get('settings', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
 
 Route::prefix('core')
     ->middleware([
-        'kyc.verified',
-        'guest',
-        'rbac',
-        'request.validate',
-        'xss.protect',
-        'sql.prevent',
-        'activity.detect',
-        'security.log',
-        'request.log',
-        'exception.log',
+        'guest'
+        // 'kyc.verified',
+        // 'guest',
+        // 'rbac',
+        // 'request.validate',
+        // 'xss.protect',
+        // 'sql.prevent',
+        // 'activity.detect',
+        // 'security.log',
+        // 'request.log',
+        // 'exception.log',
         // 'throttle:codizium_core',
     ])
     ->group(function () {
@@ -45,6 +47,7 @@ Route::prefix('core')
             Route::patch('{setting}/reset', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
         });
     });
+    Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
@@ -83,7 +86,7 @@ Route::middleware(['auth:sanctum'])
                 // organization route
                 Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
                 Route::resource('artifacts', \Codizium\CocoCore\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
-                Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+                // Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
                 Route::resource('attachments', \Codizium\CocoCore\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
 
 
@@ -97,22 +100,7 @@ Route::middleware(['auth:sanctum'])
                     Route::post('export-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'exportConfiguration'])->name('export-configuration');
                     Route::post('import-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'importConfiguration'])->name('import-configuration');
 
-                    // Settings Management
-                    Route::prefix('settings')->name('settings.')->group(function () {
-                        Route::get('app-settings', function (CoreJsonResponse $res) {
-                            return $res->success(\CocoCore::org_settings(), 'App settings');
-                        });
-                        // Route::get('profile', [App\Http\Controllers\Management\SettingsController::class, 'getProfile'])->name('profile');
-                        // Route::put('profile', [App\Http\Controllers\Management\SettingsController::class, 'updateProfile'])->name('profile.update');
-                        // Route::get('users', [App\Http\Controllers\Management\SettingsController::class, 'getUsers'])->name('users');
-                        // Route::post('users', [App\Http\Controllers\Management\SettingsController::class, 'createUser'])->name('users.create');
-                        // Route::put('users/{user}', [App\Http\Controllers\Management\SettingsController::class, 'updateUser'])->name('users.update');
-                        // Route::get('api-keys', [App\Http\Controllers\Management\SettingsController::class, 'getApiKeys'])->name('api-keys');
-                        // Route::post('api-keys', [App\Http\Controllers\Management\SettingsController::class, 'createApiKey'])->name('api-keys.create');
-                        // Route::delete('api-keys/{apiKey}', [App\Http\Controllers\Management\SettingsController::class, 'revokeApiKey'])->name('api-keys.revoke');
-                        // Route::get('security', [App\Http\Controllers\Management\SettingsController::class, 'getSecurity'])->name('security');
-                        // Route::put('security', [App\Http\Controllers\Management\SettingsController::class, 'updateSecurity'])->name('security.update');
-                    });
+                   
 
                     // Artifacts Management
                     Route::prefix('artifacts')->name('artifacts.')->group(function () {
