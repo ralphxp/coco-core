@@ -1,9 +1,21 @@
 <?php
 
+use Codizium\CocoCore\Controllers\API\RoleAPIController;
+use Codizium\CocoCore\Controllers\API\PermissionAPIController;
 use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['throttle:codizium_core', 'guest'])
+Route::middleware([
+    // 'throttle:codizium_core',
+    'guest',
+    'request.validate',
+    'xss.protect',
+    'sql.prevent',
+    'activity.detect',
+    'security.log',
+    'request.log',
+    'exception.log',
+])
     ->group(function () {
         // auth routes
         Route::get("/", [\Codizium\CocoCore\Controllers\API\AppApiController::class, "index"])->name("app");
@@ -21,21 +33,21 @@ Route::middleware(['throttle:codizium_core', 'guest'])
         Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
         // });
     });
-    // Route::get('settings', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
+// Route::get('settings', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
 
 Route::prefix('core')
     ->middleware([
-        'guest'
+        'guest',
         // 'kyc.verified',
         // 'guest',
-        // 'rbac',
-        // 'request.validate',
-        // 'xss.protect',
-        // 'sql.prevent',
-        // 'activity.detect',
-        // 'security.log',
-        // 'request.log',
-        // 'exception.log',
+        'rbac',
+        'request.validate',
+        'xss.protect',
+        'sql.prevent',
+        'activity.detect',
+        'security.log',
+        'request.log',
+        'exception.log',
         // 'throttle:codizium_core',
     ])
     ->group(function () {
@@ -47,7 +59,7 @@ Route::prefix('core')
             Route::patch('{setting}/reset', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
         });
     });
-    Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
@@ -56,7 +68,7 @@ Route::middleware(['auth:sanctum'])
         Route::name('core-api.')
             ->prefix('core')
             ->middleware([
-                'kyc.verified',
+                // 'kyc.verified',
                 'rbac',
                 'request.validate',
                 'xss.protect',
@@ -75,6 +87,11 @@ Route::middleware(['auth:sanctum'])
                 // member routes
                 Route::resource('members', \Codizium\CocoCore\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
+                // Roles
+                Route::resource('roles', RoleAPIController::class)->except(['create', 'edit', 'show']);
+                Route::get('roles/{role}/permissions', [RoleAPIController::class, 'getPermissions']);
+                Route::resource('permissions', PermissionAPIController::class)->except(['create', 'edit', 'show']);
+
                 // KYC routes
                 Route::prefix('members/{org}/kyc')->name('members.kyc.')->group(function () {
                     Route::post('/submit', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'submitKyc'])->name('submit');
@@ -86,7 +103,7 @@ Route::middleware(['auth:sanctum'])
                 // organization route
                 Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
                 Route::resource('artifacts', \Codizium\CocoCore\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
-                // Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+                Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
                 Route::resource('attachments', \Codizium\CocoCore\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
 
 
@@ -100,7 +117,7 @@ Route::middleware(['auth:sanctum'])
                     Route::post('export-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'exportConfiguration'])->name('export-configuration');
                     Route::post('import-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'importConfiguration'])->name('import-configuration');
 
-                   
+
 
                     // Artifacts Management
                     Route::prefix('artifacts')->name('artifacts.')->group(function () {

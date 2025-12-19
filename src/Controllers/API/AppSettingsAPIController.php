@@ -83,12 +83,12 @@ class AppSettingsAPIController extends BaseController
                 'description' => 'Allow dividend balance calculations'
             ],
             'org_allow_loans_application' => [
-                'value' => false,
+                'value' => true,
                 'type' => 'boolean',
                 'description' => 'Allow loan applications'
             ],
             'org_allow_multiple_loan_applications' => [
-                'value' => false,
+                'value' => true,
                 'type' => 'boolean',
                 'description' => 'Allow multiple loan applications per member'
             ],
@@ -239,79 +239,86 @@ class AppSettingsAPIController extends BaseController
                 'name' => "virtual_account",
                 'value' => false,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'deposit' => [
                 'name' => 'deposit',
-                'value' => false,
+                'value' => true,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'withdrawal' => [
                 'name' => 'withdrawal',
-                'value' => false,
+                'value' => true,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'payment' => [
                 'name' => 'payment',
                 'value' => false,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'transfer' => [
                 'name' => 'transfer',
                 'value' => false,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'invoice' => [
                 'name' => 'invoice',
+                'value' => true,
+                'default_value' => false,
+                'type' => 'sales',
+                'description'=>''
+            ],
+            'products_services' => [
+                'name' => 'products_services',
                 'value' => false,
                 'default_value' => false,
-                'type' => 'invoice'
+                'type' => 'sales',
+                'description'=>''
             ],
-            'invoice_template' => [
-                'name' => 'invoice_template',
-                'value' => false,
-                'default_value' => false,
-                'type' => 'invoice'
-            ],
-            'products' => [
-                'name' => 'products',
-                'value' => false,
-                'default_value' => false,
-                'type' => 'products_services'
-            ],
-            'services' => [
-                'name' => 'services',
-                'value' => false,
-                'default_value' => false,
-                'type' => 'products_services'
-            ],
+
             'customers' => [
                 'name' => 'customers',
                 'value' => false,
                 'default_value' => false,
-                'type' => 'sales'
+                'type' => 'sales',
+                'description'=>''
             ],
             'suppliers' => [
                 'name' => 'suppliers',
                 'value' => false,
                 'default_value' => false,
-                'type' => 'sales'
+                'type' => 'purchases',
+                'description'=>''
+            ],
+            'purchase' => [
+                'name' => 'purchase',
+                'value' => false,
+                'default_value' => false,
+                'type' => 'purchases',
+                'description'=>''
             ],
             'expenses' => [
                 'name' => 'expenses',
-                'value' => false,
+                'value' => true,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'incomes' => [
                 'name' => 'incomes',
-                'value' => false,
+                'value' => true,
                 'default_value' => false,
-                'type' => 'finance'
+                'type' => 'finance',
+                'description'=>''
             ],
             'bank_accounts' => [
                 'name' => 'bank_accounts',
@@ -328,13 +335,22 @@ class AppSettingsAPIController extends BaseController
      * Returns all settings with their current values (stored or default)
      */
     public function index(Organization $organization)
-    {   
+    {
         try {
             $defaultSettings = $this->getDefaultSettings($organization);
             $defaultFeatures = $this->getDefaultFeatures($organization);
             $settings = Cache::remember('settings:' . $organization->name, 24 * 60 * 60, function () use ($organization, $defaultSettings) {
                 return array_map(function ($settingName, $settingConfig) use ($organization) {
                     $storedValue = $organization->getArtifactValue($settingName);
+                    if (is_null($storedValue)) {
+                        // $settingConfig['name'] =;
+                        // $organization->addArtifact( [
+                        //     "name" =>  $settingName,
+                        //     "value" => $settingConfig['value'],
+                        //     'description' => $settingConfig['description'],
+                        //     'type' => $settingConfig['type']
+                        // ]);
+                    }
                     $currentValue = $storedValue !== null ? $this->castValue($storedValue, $settingConfig['type']) : $settingConfig['value'];
                     return [
                         'name' => $settingName,
@@ -351,6 +367,15 @@ class AppSettingsAPIController extends BaseController
             $features = Cache::remember('features:' . $organization->name, 24 * 60 * 60, function () use ($organization, $defaultFeatures) {
                 return array_map(function ($settingName, $settingConfig) use ($organization) {
                     $storedValue = $organization->getFeatureValue($settingName);
+                    if (is_null($storedValue)) {
+                        $settingConfig['name'] = $settingName;
+                        $organization->addFeature([
+                            "name" =>  $settingName,
+                            "value" => $settingConfig['value'],
+                            // 'description' => $settingConfig['description'],
+                            'type' => $settingConfig['type']
+                        ]);
+                    }
                     $currentValue = $storedValue !== null ? $this->castValue($storedValue, $settingConfig['type']) : $settingConfig['value'];
                     return [
                         'name' => $settingName,
@@ -366,6 +391,7 @@ class AppSettingsAPIController extends BaseController
                 'features' => $features
             ], 'Application settings retrieved successfully');
         } catch (\Exception $e) {
+            throw $e;
             return $this->response->error('Failed to retrieve settings: ' . $e->getMessage(), 500);
         }
     }

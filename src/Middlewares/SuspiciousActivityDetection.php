@@ -58,7 +58,7 @@ class SuspiciousActivityDetection
     /**
      * Check for multiple failed login attempts
      */
-    private function checkMultipleFailedLogins(string $ip, ?int $userId): bool
+    private function checkMultipleFailedLogins(string $ip, ?string $userId): bool
     {
         $key = "failed_logins:{$ip}:{$userId}";
         $attempts = Cache::get($key, 0);
@@ -135,7 +135,7 @@ class SuspiciousActivityDetection
     /**
      * Track response for future analysis
      */
-    private function trackResponse(string $ip, ?int $userId, int $statusCode): void
+    private function trackResponse(string $ip, ?string $userId, int $statusCode): void
     {
         // Track failed logins
         if ($statusCode === 401) {

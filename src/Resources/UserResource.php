@@ -12,15 +12,18 @@ class UserResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'firstName' => preg_split('/\s/',$this->name)[0],
+            'lastName' => preg_split('/\s/',$this->name)[1]??'',
             'email' => $this->email,
             'username' => $this->username,
             'phone' => $this->phone,
             'organization_id' => $this->organization_id,
             'meta_info' => $this->meta_info,
-            'avatar' => $this->hasAttachment('profile-icon') ? to_base64($this->getAttachmentUrl('profile-icon')) : null,
+            'avatar' => $this->hasAttachment('profile-icon') ? to_base64($this->getAttachmentUrl('profile-icon')) : to_base64('assets/img/user-default.png', 'assets'),
             'roles' => $this->roles->pluck('name'),
-            'created_at' => $this->created_at,
-            'updated_at' => $this->updated_at
+            'createdAt' => $this->created_at,
+            'updatedAt' => $this->updated_at,
+            'status' => $this->isActive()?'Active':'Inactive'
         ];
     }
 }

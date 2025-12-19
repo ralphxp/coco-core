@@ -4,6 +4,7 @@ namespace Codizium\CocoCore\Controllers\API;
 use Codizium\CocoCore\Controllers\BaseController;
 use Codizium\CocoCore\Models\Organization;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class FeatureAPIController extends BaseController
 {
@@ -17,6 +18,8 @@ class FeatureAPIController extends BaseController
     {
         $inputs = $request->input();
         $org->addFeature($inputs);
+
+        Cache::forget('features:' . $org->name);
 
         return $this->sendSuccess('feature   saved');
     }

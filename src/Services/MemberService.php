@@ -36,7 +36,7 @@ class MemberService
     public function update($id, array $data)
     {
         $member = Member::findOrFail($id);
-        $member->updateOrRestore($data);
+        $member->update($data);
         return $member;
     }
 

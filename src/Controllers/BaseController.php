@@ -2,7 +2,7 @@
 
 namespace Codizium\CocoCore\Controllers;
 
-use Codizium\CocoCore\Enums\ResponseStatus;
+use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Illuminate\Routing\Controller;
 use Response;
 use Illuminate\Foundation\Bus\DispatchesJobs;
@@ -13,18 +13,17 @@ abstract class BaseController extends Controller
 {
     use AuthorizesRequests, DispatchesJobs, ValidatesRequests;
 
+    protected CoreJsonResponse $response;
+    
+    public function __construct()
+    {
+        $this->response = new CoreJsonResponse();
+    }
+
     protected function getCurrentUser()
     {
         return user();
     }
-
-    public function __construct()
-    {
-        # code...
-
-
-    }
-
 
     public static function createJSONResponse($status, $message, $response, $status_code)
     {

@@ -11,6 +11,7 @@ class MemberResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            'id' => $this->id,
             'user_id' => $this->user_id,
             'first_name' => $this->first_name,
             'last_name' => $this->last_name,
@@ -22,7 +23,7 @@ class MemberResource extends JsonResource
             'city' => $this->city,
             'state' => $this->state,
             'country' => $this->country,
-            'status' => $this->status,
+            'status' => $this->isActive()?'Active':'Inactive',
             // KYC Fields
             'kyc_status' => $this->kyc_status,
             'bvn' => $this->bvn,

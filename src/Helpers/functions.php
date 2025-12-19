@@ -2,7 +2,7 @@
 
 use Codizium\CocoCore\CocoCore;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\{DB, Log};
+use Illuminate\Support\Facades\{DB, Log, Storage};
 
 if (!function_exists("coco")) {
 
@@ -38,8 +38,7 @@ if (!function_exists('user')) {
     }
 }
 
-if(function_exists('format_money'))
-{
+if (function_exists('format_money')) {
     function format_money(float $val)
     {
         number_format($val, 2);
@@ -75,8 +74,7 @@ if (!function_exists('generate_email')) {
     }
 }
 
-if(!function_exists('generate_code'))
-{
+if (!function_exists('generate_code')) {
     function generate_code($type, $table, $column, $length = 8)
     {
 
@@ -97,12 +95,12 @@ if(!function_exists('generate_code'))
             return generate_code($type, $table, $column);
         }
 
-        return $code; 
+        return $code;
     }
 }
 
-if(!function_exists('generate_account_number')){
-    function generate_account_number( $table = "finance_accounts", $column="account_number", $length = 10)
+if (!function_exists('generate_account_number')) {
+    function generate_account_number($table = "finance_accounts", $column = "account_number", $length = 10)
     {
 
         $randomNumber = '';
@@ -120,13 +118,12 @@ if(!function_exists('generate_account_number')){
             return generate_account_number($table, $column);
         }
 
-        return $code; 
+        return $code;
     }
 }
 
 
-if(!function_exists('switchDatabase'))
-{
+if (!function_exists('switchDatabase')) {
     function switchDatabase(string $database, string $connection = 'mysql'): bool
     {
         try {
@@ -153,11 +150,70 @@ if(!function_exists('switchDatabase'))
     }
 }
 
-if(!function_exists('to_base64'))
-{
+if (!function_exists('to_base64')) {
+
     function to_base64($file, $source = 'url')
     {
-        // check if source is url then get content
-        
+        try {
+            $data = null;
+            $mime = null;
+
+            if ($source === 'storage') {
+                if (!Storage::exists($file)) {
+                    return null;
+                }
+                $data = Storage::get($file);
+                $mime = Storage::mimeType($file) ?: null;
+                if (!$mime && $data !== null && function_exists('finfo_buffer')) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    $mime = finfo_buffer($finfo, $data);
+                    finfo_close($finfo);
+                }
+            } elseif ($source === 'asset' || $source === 'assets') {
+                $path = public_path($file);
+                if (!file_exists($path)) {
+                    return null;
+                }
+                $data = file_get_contents($path);
+                if (function_exists('finfo_file')) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    $mime = finfo_file($finfo, $path);
+                    finfo_close($finfo);
+                }
+            } else { // treat as URL
+                $headers = @get_headers($file, 1);
+                if ($headers === false || (isset($headers[0]) && stripos($headers[0], '200') === false && stripos($headers[0], '304') === false)) {
+                    return null;
+                }
+                $data = @file_get_contents($file);
+                if ($data === false) {
+                    return null;
+                }
+                // prefer Content-Type header if present
+                $contentType = $headers['Content-Type'] ?? ($headers['content-type'] ?? null);
+                if (is_array($contentType)) {
+                    $mime = $contentType[0];
+                } else {
+                    $mime = $contentType;
+                }
+                if (!$mime && function_exists('finfo_buffer')) {
+                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+                    $mime = finfo_buffer($finfo, $data);
+                    finfo_close($finfo);
+                }
+            }
+
+            if ($data === null || $data === false) {
+                return null;
+            }
+
+            $base64 = base64_encode($data);
+            $mime = $mime ?: 'application/octet-stream';
+
+            return "data:{$mime};base64,{$base64}";
+        } catch (\Throwable $e) {
+            Log::error('to_base64 error: ' . $e->getMessage());
+            return null;
+        }
     }
 }

@@ -4,6 +4,7 @@ namespace Codizium\CocoCore\Traits;
 use Codizium\CocoCore\Models\Attachment;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 trait HasAttachment
@@ -26,6 +27,11 @@ trait HasAttachment
     public function getAttachment(string $label): Attachment|null
     {
         return $this->attachments()->latest()->where('label', $label)->first();
+    }
+
+    public function getAttachments(string $label): Collection|Attachment|null
+    {
+        return $this->attachments()->latest()->where('label', $label)->get();
     }
 
      /**

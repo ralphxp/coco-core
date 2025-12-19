@@ -13,6 +13,7 @@ use Codizium\CocoCore\Models\Organization;
 use Codizium\CocoCore\Requests\CreateMemberRequest;
 use Codizium\CocoCore\Requests\SubmitKycRequest;
 use Codizium\CocoCore\Requests\UpdateKycRequest;
+use Codizium\CocoCore\Resources\MemberResource;
 use Codizium\CocoCore\Services\MemberService;
 use Codizium\Finance\Services\AccountService;
 use Illuminate\Http\Request;
@@ -38,40 +39,61 @@ class MemberAPIController extends BaseController
         $this->response = new CoreJsonResponse(null, request());
     }
 
+    public function index(Organization $org, Request $request)
+    {
+        $members = $this->memberService->all();
+        return $this->response->success(MemberResource::collection($members)->toArray($request), "Members retrieved successfully");
+    }
+
 
     public function store(Organization $org, CreateMemberRequest $request)
     {
         try {
             $data = $request->validated();
-            $acc = $this->paystackService->createDedicatedAccount([
-                "customer" => $data['user_id'],
-                "preferred_bank" => "wema-bank",
-                ...$data
-            ]);
+            // $acc = $this->paystackService->createDedicatedAccount([
+            //     "customer" => $data['user_id'],
+            //     "preferred_bank" => "wema-bank",
+            //     ...$data
+            // ]);
 
-            if ($acc && $acc['status']) {
-                $data["account_number"] = $acc['data']['account_number'];
-                $data['currency'] = $acc['data']['currency'];
-                $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
-                $data["account_type"] = "saving";
-                $data['is_dedicated'] = true;
-                $data['host'] = 'paystack';
-                $data['metadata'] = [
-                    'bank' => $acc['data']['bank'],
-                    'account_name' => $acc['data']['account_name'],
-                    'id' => $acc['data']['id'],
-                    "currency" => $acc['data']['currency']
-                ];
-                $account = $this->accountService->create_account($data);
-            } else {
+            if(!$request->user_id)
+            {
+                $user = User::create([
+                    'email' => $request->email,
+                    'name' => $request->first_name.' '.$request->last_name,
+                    'password' => 'password',
+                    'organization_id' => $org->id,
+                    'phone' => $request->phone_number
+                ]);
+
+               $data['user_id'] = $user->id;
+            }
+
+            // if ($acc && $acc['status']) {
+            //     $data["account_number"] = $acc['data']['account_number'];
+            //     $data['currency'] = $acc['data']['currency'];
+            //     $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
+            //     $data["account_type"] = "saving";
+            //     $data['is_dedicated'] = true;
+            //     $data['host'] = 'paystack';
+            //     $data['metadata'] = [
+            //         'bank' => $acc['data']['bank'],
+            //         'account_name' => $acc['data']['account_name'],
+            //         'id' => $acc['data']['id'],
+            //         "currency" => $acc['data']['currency']
+            //     ];
+            //     $account = $this->accountService->create_account($data);
+            // } else {
                $data['currency'] = "NGN";
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $account = $this->accountService->create_account($data);
-            }
+            // }
+
+            $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata', 'user_id']));
             
             $member = $this->memberService->create($data);
-            $member->account = $account;
+            // $member->account = $account;
             
             if ($request->hasFile('avatar')) {
                 $member->attach($request->file('avatar'), 'avatar');
@@ -155,7 +177,7 @@ class MemberAPIController extends BaseController
     public function update(Organization $org, $id, CreateMemberRequest $request)
     {
         try {
-            $member = $this->memberService->update($id, $request->all());
+            $member = $this->memberService->update($id, $request->except(['status']));
             if ($request->hasFile('avatar')) {
                 $member->detach('avatar');
                 $member->attach($request->file('avatar'), 'avatar');

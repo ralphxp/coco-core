@@ -15,7 +15,7 @@ class CreateMemberRequest extends FormRequest
     public function rules()
     {
         return [
-            'user_id' => 'uuid|required|exists:' . User::class . ',id',
+            'user_id' => 'nullable|uuid|required|exists:' . User::class . ',id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
             'email' => 'required|email|max:255',

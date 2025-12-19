@@ -20,7 +20,7 @@ trait HasFeatures
 
     public function addFeature(array $data)
     {
-        return $this->features()->create($data);
+        return $this->features()->firstOrCreate($data);
     }
 
     public function deleteFeature(string $featureId, bool $force = false)

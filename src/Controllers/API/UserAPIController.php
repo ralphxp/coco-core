@@ -9,6 +9,7 @@ use Codizium\CocoCore\Models\Organization;
 use Codizium\CocoCore\Enums\ResponseStatus;
 use Codizium\CocoCore\Requests\CreateUserRequest;
 use Codizium\CocoCore\Resources\UserResource;
+use Codizium\CocoCore\Services\MemberService;
 use Illuminate\Database\Eloquent\Attributes\UseResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -30,7 +31,7 @@ class UserAPIController extends BaseController
         return $this->response->success(UserResource::collection($users)->toArray($request), 'Users retrieved successfully');
     }
 
-    public function store(Organization $organization, CreateUserRequest $request): JsonResponse
+    public function store(Organization $organization, MemberService $memberService, CreateUserRequest $request): JsonResponse
     {
         try {
             $user = User::create([
@@ -45,8 +46,13 @@ class UserAPIController extends BaseController
 
             $user->assignRole($request->roles);
 
+            if($request->roles == 'member')
+            {
+                $memberService->create($request->input());
+            }
+
             return $this->response->created(
-                $user->toArray(),
+                (new UserResource($user))->toArray($request),
                 'User created successfully.'
             );
         } catch (\Exception $e) {
@@ -80,7 +86,7 @@ class UserAPIController extends BaseController
                 'name' => $request->first_name . ' ' . $request->last_name,
             ]);
 
-            $user->removeRole($user->roles->pluck('name')->toArray());
+            // $user->removeRole($user->roles->pluck('name')->toArray());
             $user->assignRole($request->roles);
 
             return $this->response->success(

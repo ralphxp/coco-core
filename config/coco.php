@@ -12,7 +12,7 @@ return [
     ],
     
     // Rate Limiting
-    'rate_limit_time' => 20,
+    'rate_limit_time' => 30,
     
     // Security Settings
     'security' => [
