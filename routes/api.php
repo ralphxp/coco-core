@@ -98,6 +98,7 @@ Route::middleware(['auth:sanctum'])
                     Route::post('/update', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'updateKyc'])->name('update');
                     Route::get('/status', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'getKycStatus'])->name('status');
                     Route::post('/verify/{memberId}', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'verifyKyc'])->name('verify');
+                    Route::post('/admin-submit/{memberId}', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'adminSubmitKyc'])->name('admin-submit');
                 });
 
                 // organization route

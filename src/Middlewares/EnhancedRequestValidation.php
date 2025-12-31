@@ -21,26 +21,6 @@ class EnhancedRequestValidation
         // Basic input sanitization
         $input = $this->sanitizeInput($request->all());
 
-        // Validate common security concerns
-        $validator = Validator::make($input, [
-            // Add your validation rules here
-            // For example:
-            // 'email' => 'sometimes|email',
-            // 'name' => 'sometimes|string|max:255',
-        ]);
-
-        if ($validator->fails()) {
-            Log::warning('Enhanced Request Validation: Validation failed', [
-                'errors' => $validator->errors(),
-                'ip' => $request->ip(),
-                'url' => $request->fullUrl()
-            ]);
-            return response()->json([
-                'error' => 'Invalid input data',
-                'details' => $validator->errors()
-            ], 422);
-        }
-
         // Replace request input with sanitized data
         $request->merge($input);
 

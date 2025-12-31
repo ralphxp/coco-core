@@ -4,7 +4,7 @@ namespace Codizium\CocoCore\Controllers\API;
 use Codizium\CocoCore\Controllers\BaseController;
 use Codizium\CocoCore\Models\Organization;
 use Illuminate\Http\Request;
-use Spatie\Permission\Models\Permission;
+use Codizium\CocoCore\Models\Permission;
 
 class PermissionAPIController extends BaseController
 {

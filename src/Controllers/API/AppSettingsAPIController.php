@@ -388,7 +388,8 @@ class AppSettingsAPIController extends BaseController
 
             return $this->response->success([
                 'settings' => $settings,
-                'features' => $features
+                'features' => $features,
+                'organization' => $organization,
             ], 'Application settings retrieved successfully');
         } catch (\Exception $e) {
             throw $e;

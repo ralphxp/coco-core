@@ -6,6 +6,7 @@ use Codizium\CocoCore\Scopes\OrganizationScope;
 
 trait BelongsToOrganization
 {
+    protected string $organization_field = 'organization_id';
     protected static function bootBelongsToOrganization()
     {
         // Auto filter queries
@@ -29,6 +30,6 @@ trait BelongsToOrganization
     // Relationship (optional but recommended)
     public function organization()
     {
-        return $this->belongsTo(Organization::class);
+        return $this->belongsTo(Organization::class, $this->organization_field, 'id');
     }
 }

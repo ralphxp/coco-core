@@ -4,6 +4,7 @@ namespace Codizium\CocoCore\Models;
 
 use App\Models\User;
 use Codizium\CocoCore\Enums\KycStatus;
+use Codizium\LoanModule\Models\Loan;
 
 class Member extends BaseModel
 {
@@ -27,6 +28,7 @@ class Member extends BaseModel
         'city',
         'state',
         'country',
+        'postal_code',
         'status',
         // KYC Fields
         'kyc_status',
@@ -35,6 +37,13 @@ class Member extends BaseModel
         'voters_card_number',
         'voters_card_state',
         'voters_card_lga',
+        'id_type',
+        'id_number',
+        'id_expiry_date',
+        'employment_status',
+        'monthly_income',
+        'employer_name',
+        'employer_address',
         'proof_of_address_type',
         'proof_of_address_document_path',
         'next_of_kin_name',
@@ -44,6 +53,7 @@ class Member extends BaseModel
         'id_document_path',
         'utility_bill_path',
         'bank_statement_path',
+        'passport_photo_path',
         'kyc_submitted_at',
         'kyc_verified_at',
         'kyc_rejection_reason',
@@ -53,6 +63,10 @@ class Member extends BaseModel
     public function loans()
     {
         return $this->hasMany(\Codizium\LoanModule\Models\Loan::class, 'member_id', 'id');
+    }
+
+    public function group_loans()  {
+        return $this->belongsToMany(Loan::class);
     }
 
     public function user()

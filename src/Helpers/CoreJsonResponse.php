@@ -137,7 +137,9 @@ class CoreJsonResponse
 
         // Add pagination info if data is paginated
         if ($data && !is_array($data) && method_exists($data, 'toArray')) {
-            $arrayData = $data->toArray();
+            $arrayData = method_exists($data, 'toArray') && $data instanceof \Illuminate\Http\Resources\Json\ResourceCollection
+                ? $data->toArray($this->request)
+                : $data->toArray();
             if (isset($arrayData['data'])) {
                 $responseData['pagination'] = [
                     'current_page' => $data->currentPage(),

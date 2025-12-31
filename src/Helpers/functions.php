@@ -217,3 +217,11 @@ if (!function_exists('to_base64')) {
         }
     }
 }
+
+if(!function_exists('hasFeature'))
+{
+    function hasFeature($model, $feature)
+    {
+        return $model->hasFeature($feature);
+    }
+}

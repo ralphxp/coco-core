@@ -4,7 +4,7 @@ namespace Codizium\CocoCore\Controllers;
 
 use Codizium\CocoCore\Helpers\CoreJsonResponse;
 use Illuminate\Routing\Controller;
-use Response;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Foundation\Bus\DispatchesJobs;
 use Illuminate\Foundation\Validation\ValidatesRequests;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -362,19 +362,19 @@ abstract class BaseController extends Controller
 
     public function sendResponse($result, $message)
     {
-        return Response::json(self::makeResponse($message, $result));
+        return response()->json(self::makeResponse($message, $result));
     }
 
 
     public function sendError($error, $code = 404, $data = [])
     {
-        return Response::json(self::makeError($error, $data), $code);
+        return response()->json(self::makeError($error, $data), $code);
     }
 
 
     public function sendSuccess($message)
     {
-        return Response::json([
+        return response()->json([
             'success' => true,
             'message' => $message
         ], 200);
@@ -397,5 +397,30 @@ abstract class BaseController extends Controller
         ];
         $res['errors'] = !empty($data) ? $data : [$message];
         return $res;
+    }
+
+    /**
+     * Generate a success response
+     *
+     * @param string $message Success message
+     * @param mixed $data Response data
+     * @param int $statusCode HTTP status code
+     * @return JsonResponse
+     */
+    protected function successResponse(string $message, mixed $data = null, int $statusCode = 200): JsonResponse
+    {
+        return $this->response->success($data, $message, $statusCode);
+    }
+
+    /**
+     * Generate an error response
+     *
+     * @param string $message Error message
+     * @param int $statusCode HTTP status code
+     * @return JsonResponse
+     */
+    protected function errorResponse(string $message, int $statusCode = 400): JsonResponse
+    {
+        return $this->response->error($message, $statusCode);
     }
 }

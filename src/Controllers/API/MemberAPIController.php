@@ -50,11 +50,12 @@ class MemberAPIController extends BaseController
     {
         try {
             $data = $request->validated();
-            // $acc = $this->paystackService->createDedicatedAccount([
-            //     "customer" => $data['user_id'],
-            //     "preferred_bank" => "wema-bank",
-            //     ...$data
-            // ]);
+            $hasVirtualAccount = $org->hasFeature('virtual_accounts');
+            $acc = $hasVirtualAccount ? $this->paystackService->createDedicatedAccount([
+                "customer" => $data['user_id'],
+                "preferred_bank" => "wema-bank",
+                ...$data
+            ]):null;
 
             if(!$request->user_id)
             {
@@ -69,26 +70,26 @@ class MemberAPIController extends BaseController
                $data['user_id'] = $user->id;
             }
 
-            // if ($acc && $acc['status']) {
-            //     $data["account_number"] = $acc['data']['account_number'];
-            //     $data['currency'] = $acc['data']['currency'];
-            //     $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
-            //     $data["account_type"] = "saving";
-            //     $data['is_dedicated'] = true;
-            //     $data['host'] = 'paystack';
-            //     $data['metadata'] = [
-            //         'bank' => $acc['data']['bank'],
-            //         'account_name' => $acc['data']['account_name'],
-            //         'id' => $acc['data']['id'],
-            //         "currency" => $acc['data']['currency']
-            //     ];
-            //     $account = $this->accountService->create_account($data);
-            // } else {
+            if ($acc && $acc['status'] && $hasVirtualAccount) {
+                $data["account_number"] = $acc['data']['account_number'];
+                $data['currency'] = $acc['data']['currency'];
+                $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
+                $data["account_type"] = "saving";
+                $data['is_dedicated'] = true;
+                $data['host'] = 'paystack';
+                $data['metadata'] = [
+                    'bank' => $acc['data']['bank'],
+                    'account_name' => $acc['data']['account_name'],
+                    'id' => $acc['data']['id'],
+                    "currency" => $acc['data']['currency']
+                ];
+                $account = $this->accountService->create_account($data);
+            } else {
                $data['currency'] = "NGN";
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $account = $this->accountService->create_account($data);
-            // }
+            }
 
             $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata', 'user_id']));
             
@@ -418,6 +419,110 @@ class MemberAPIController extends BaseController
                 $e
             );
         }
+    }
+
+    /**
+     * Admin: Submit KYC for a specific member
+     */
+    public function adminSubmitKyc(Organization $org, Request $request, $memberId)
+    {
+        try {
+            $request->validate([
+                'first_name' => 'required|string|max:255',
+                'last_name' => 'required|string|max:255',
+                'date_of_birth' => 'required|date',
+                'gender' => 'required|in:male,female,other',
+                'phone' => 'required|string|max:20',
+                'address' => 'required|string',
+                'city' => 'required|string|max:255',
+                'state' => 'required|string|max:255',
+                'postal_code' => 'nullable|string|max:20',
+                'id_type' => 'required|string|max:50',
+                'id_number' => 'required|string|max:100',
+                'id_expiry_date' => 'required|date',
+                'employment_status' => 'required|string|max:100',
+                'monthly_income' => 'required|numeric|min:0',
+                'employer_name' => 'nullable|string|max:255',
+                'employer_address' => 'nullable|string',
+                'next_of_kin_name' => 'required|string|max:255',
+                'next_of_kin_phone' => 'required|string|max:20',
+                'next_of_kin_relationship' => 'required|string|max:100',
+                'id_document' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120', // 5MB max
+                'address_proof' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120',
+                'income_proof' => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:5120',
+                'photo' => 'nullable|file|mimes:jpeg,png,jpg|max:5120',
+            ]);
+
+            $member = $this->memberService->find($memberId);
+
+            if (!$member) {
+                return $this->response->notFound("Member not found");
+            }
+
+            $user = auth()->user();
+            $data = $request->all();
+
+            // Handle file uploads
+            $uploadedFiles = $this->handleKycFileUploadsForMember($member, $request);
+
+            $previousStatus = $member->kyc_status?->value;
+
+            $kycData = array_merge($data, $uploadedFiles, [
+                'kyc_status' => KycStatus::PENDING,
+                'kyc_submitted_at' => now(),
+            ]);
+
+            $member->update($kycData);
+
+            // Log the action
+            KycAuditLog::logAction(
+                $member->id,
+                'submitted',
+                KycStatus::PENDING->value,
+                $previousStatus,
+                $user->id,
+                'KYC documents submitted by admin for verification',
+                array_keys($kycData),
+                $request->ip(),
+                $request->userAgent()
+            );
+
+            return $this->response->success($member, "KYC documents submitted successfully for member. Status: Pending Review");
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to submit KYC documents: ' . $e->getMessage(),
+                500,
+                'KYC_ADMIN_SUBMISSION_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
+     * Handle KYC file uploads for a specific member
+     */
+    private function handleKycFileUploadsForMember(Member $member, Request $request): array
+    {
+        $uploadedFiles = [];
+
+        $fileFields = [
+            'id_document' => 'id_document_path',
+            'address_proof' => 'proof_of_address_path',
+            'income_proof' => 'bank_statement_path',
+            'photo' => 'passport_photo_path',
+        ];
+
+        foreach ($fileFields as $inputName => $dbField) {
+            if ($request->hasFile($inputName)) {
+                $file = $request->file($inputName);
+                // Store file and get path - you'll need to implement proper file storage
+                $path = $file->store("kyc/{$member->id}/documents", 'public');
+                $uploadedFiles[$dbField] = $path;
+            }
+        }
+
+        return $uploadedFiles;
     }
 
     /**
