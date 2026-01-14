@@ -27,18 +27,19 @@ class OrganizationService
     public function create(array $data)
     {
         $user = null;
+        DB::beginTransaction();
         try {
             $data['id'] = Str::uuid();
             $db = config('database.connections.mysql.database');
 
             $org = Organization::createOrRestore($data);
             app()->instance(Organization::class, $org);
-            
+
             $org->setFeatureValue('finance', 'true');
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
             $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
 
-            if ($data['database_connection'] && $data['meta_data']) {
+            if ($data['database_connection'] && $data['meta_data'] && $data['meta_data']['database_name']) {
                 $db = config('coco.database_prefix', 'cocoty') .
                     ($data['meta_data']['database_name'] ?? Str::lower(Str::slug($data['name'], '_')));
                 Log::info("Creating organization", [
@@ -48,10 +49,10 @@ class OrganizationService
                 ]);
                 // Create and migrate instance database
                 $this->setupDatabase($db);
-                \CocoCore::seed_roles();
+                \CocoCore::seed_roles($org);
             }
 
-            \CocoCore::seed_roles();
+            \CocoCore::seed_roles($org);
 
             // Create admin user
             $data['organization_id'] = $org->id;
@@ -69,16 +70,17 @@ class OrganizationService
                 'id' => $org->id,
                 'database' => $db,
             ]);
+            DB::commit();
+            $org->admin = $user;
+            return $org;
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error("Organization creation failed", [
                 'name' => $data['name'] ?? 'unknown',
                 'error' => $e->getMessage(),
             ]);
             throw $e;
         }
-
-        $org->admin = $user;
-        return $org;
     }
 
     public function update($id, array $data)
@@ -288,6 +290,7 @@ class OrganizationService
                 \CocoCore::migrationPath(),
                 \LoanModule::migrationPath(),
                 \Finance::migrationPath(),
+                
             ];
 
             // Switch into the tenant database

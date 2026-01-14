@@ -17,10 +17,8 @@ use Codizium\CocoCore\Resources\MemberResource;
 use Codizium\CocoCore\Services\MemberService;
 use Codizium\Finance\Services\AccountService;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class MemberAPIController extends BaseController
 {
@@ -48,14 +46,17 @@ class MemberAPIController extends BaseController
 
     public function store(Organization $org, CreateMemberRequest $request)
     {
+        DB::beginTransaction();
         try {
+            // dd();
+            
             $data = $request->validated();
             $hasVirtualAccount = $org->hasFeature('virtual_accounts');
-            $acc = $hasVirtualAccount ? $this->paystackService->createDedicatedAccount([
+            $acc =  $this->paystackService->createDedicatedAccount([
                 "customer" => $data['user_id'],
                 "preferred_bank" => "wema-bank",
                 ...$data
-            ]):null;
+            ]);
 
             if(!$request->user_id)
             {
@@ -66,11 +67,12 @@ class MemberAPIController extends BaseController
                     'organization_id' => $org->id,
                     'phone' => $request->phone_number
                 ]);
+                $user->assignRole('member');
 
                $data['user_id'] = $user->id;
             }
 
-            if ($acc && $acc['status'] && $hasVirtualAccount) {
+            if ($acc && $acc['status'] ) {
                 $data["account_number"] = $acc['data']['account_number'];
                 $data['currency'] = $acc['data']['currency'];
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
@@ -85,26 +87,28 @@ class MemberAPIController extends BaseController
                 ];
                 $account = $this->accountService->create_account($data);
             } else {
-               $data['currency'] = "NGN";
+               $data['currency'] = "NGN";r 
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $account = $this->accountService->create_account($data);
             }
 
-            $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata', 'user_id']));
+            // $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata']));
             
             $member = $this->memberService->create($data);
-            // $member->account = $account;
+            $member->account = $account;
             
             if ($request->hasFile('avatar')) {
                 $member->attach($request->file('avatar'), 'avatar');
             }
             
-            return $this->response->created(
+            DB::commit();
+            return $this->response->success(
                 $member,
                 "Member created successfully"
             );
         } catch (\Exception $e) {
+            DB::rollBack();
             return $this->response->error(
                 'Failed to create member: ' . $e->getMessage(),
                 500,
@@ -137,7 +141,7 @@ class MemberAPIController extends BaseController
                 ];
                 $account = $this->accountService->create_account($data);
             } else {
-                \Log::error("Error creating Organization member: ".$acc['message']);
+                Log::error("Error creating Organization member: ".$acc['message']);
                 return $this->response->error(
                     "Failed to create member: " . ($acc['message'] ?? 'Account creation failed'),
                     500,
@@ -219,7 +223,7 @@ class MemberAPIController extends BaseController
     public function submitKyc(Organization $org, SubmitKycRequest $request)
     {
         try {
-            $user = auth()->user();
+            $user = user();
             $member = $user->member;
 
             if (!$member) {
@@ -271,7 +275,7 @@ class MemberAPIController extends BaseController
     public function updateKyc(Organization $org, UpdateKycRequest $request)
     {
         try {
-            $user = auth()->user();
+            $user = user();
             $member = $user->member;
 
             if (!$member) {
@@ -326,7 +330,7 @@ class MemberAPIController extends BaseController
     public function getKycStatus(Organization $org)
     {
         try {
-            $user = auth()->user();
+            $user =user();
             $member = $user->member;
 
             if (!$member) {
@@ -372,7 +376,7 @@ class MemberAPIController extends BaseController
                 return $this->response->notFound("Member not found");
             }
 
-            $user = auth()->user();
+            $user = user();
             $previousStatus = $member->kyc_status?->value;
 
             if ($request->action === 'approve') {
@@ -459,7 +463,7 @@ class MemberAPIController extends BaseController
                 return $this->response->notFound("Member not found");
             }
 
-            $user = auth()->user();
+            $user =user();
             $data = $request->all();
 
             // Handle file uploads

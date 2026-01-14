@@ -15,11 +15,11 @@ class CreateMemberRequest extends FormRequest
     public function rules()
     {
         return [
-            'user_id' => 'nullable|uuid|required|exists:' . User::class . ',id',
+            'user_id' => 'nullable|uuid|string|exists:' . User::class . ',id',
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
-            'phone_number' => 'required|string|max:36',
+            'email' => 'required|email|max:255|unique:'. User::class . ',email',
+            'phone_number' => 'required|string|max:36|unique:'. User::class . ',phone',
             'date_of_birth' => 'nullable|date|max:255',
             'national_id_number' => 'nullable|string|max:255',
             'address' => 'nullable|string|max:255',

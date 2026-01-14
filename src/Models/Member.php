@@ -62,7 +62,7 @@ class Member extends BaseModel
 
     public function loans()
     {
-        return $this->hasMany(\Codizium\LoanModule\Models\Loan::class, 'member_id', 'id');
+        return $this->hasMany(Loan::class, 'member_id', 'id');
     }
 
     public function group_loans()  {

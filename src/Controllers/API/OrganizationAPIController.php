@@ -27,6 +27,18 @@ class OrganizationAPIController extends BaseController
     {
         try {
             $orgs = $this->orgService->all();
+
+            // Load active subscriptions for each organization
+            $orgs->load(['subscriptions' => function ($query) {
+                $query->active()->with('plan');
+            }]);
+
+            // Add active subscription info to each organization
+            $orgs->each(function ($org) {
+                $activeSubscription = $org->activeSubscription();
+                $org->active_subscription = $activeSubscription;
+            });
+
             return $this->response->success($orgs, "Organizations retrieved successfully");
         } catch (\Exception $e) {
             return $this->response->error(
@@ -43,6 +55,15 @@ class OrganizationAPIController extends BaseController
     {
         try {
             $org = $this->orgService->find($id);
+
+            // Load active subscription with plan
+            $org->load(['subscriptions' => function ($query) {
+                $query->active()->with('plan');
+            }]);
+
+            $activeSubscription = $org->activeSubscription();
+            $org->active_subscription = $activeSubscription;
+
             return $this->response->success($org, "Organization retrieved successfully");
         } catch (\Exception $e) {
             return $this->response->notFound('Organization not found');
@@ -63,6 +84,7 @@ class OrganizationAPIController extends BaseController
                 "Organization created successfully"
             );
         } catch (\Exception $e) {
+            throw $e;
             return $this->response->error(
                 'Failed to create organization: ' . $e->getMessage(),
                 500,

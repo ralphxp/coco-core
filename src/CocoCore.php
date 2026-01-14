@@ -3,6 +3,7 @@
 namespace Codizium\CocoCore;
 
 use App\Models\User;
+use Codizium\CocoCore\Models\Organization;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
@@ -27,7 +28,7 @@ class CocoCore
             ->group(function () {});
     }
 
-    public function seed_roles()
+    public function seed_roles( $org = null)
     {
         $roles = [
             'super-admin',
@@ -48,8 +49,9 @@ class CocoCore
             foreach ($roles as $role) {
                 Role::createOrFirst([
                     'name' => $role,
-                    'guard_name' => 'web'
-                ]);
+                    'guard_name' => 'web',
+                    
+                ], ['organization_id' => $org?->id ?? null]);
             }
         }
     }

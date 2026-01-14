@@ -28,7 +28,7 @@ class CreateOrganizationRequest extends FormRequest
             'database_connection' => 'required|bool',
             'meta_data' => 'array',
             'meta_data.database_name'=> 'nullable|string|max:255|unique:'.Organization::class.',meta_data->database_name',
-            'meta_data.*'=> 'required',
+            // 'meta_data.*'=> 'required',
             'description' => 'nullable|string|max:500',
             // admin user info
             'admin_email' => 'required|email|max:255|unique:'.\App\Models\User::class.',email',

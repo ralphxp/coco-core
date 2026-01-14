@@ -1,41 +1,44 @@
 <?php
 
-use Codizium\CocoCore\Controllers\API\RoleAPIController;
+use Codizium\CocoCore\Controllers\API\AuthAPIController;
 use Codizium\CocoCore\Controllers\API\PermissionAPIController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
+use Codizium\CocoCore\Controllers\API\RoleAPIController;
+// use Codizium\CocoCore\Http\Controllers\Api\AuthController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware([
-    // 'throttle:codizium_core',
-    'guest',
-    'request.validate',
-    'xss.protect',
-    'sql.prevent',
-    'activity.detect',
-    'security.log',
-    'request.log',
-    'exception.log',
-])
-    ->group(function () {
-        // auth routes
-        Route::get("/", [\Codizium\CocoCore\Controllers\API\AppApiController::class, "index"])->name("app");
-        Route::get("/health", [\Codizium\CocoCore\Controllers\API\AppApiController::class, 'health'])->name('app-health');
-        Route::prefix('auth')
-            ->name('api')
-            ->group(function () {
-                Route::post('/register', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'register'])->name('register');
-                Route::post('/login', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'login'])->name('login');
-                Route::get('/csrf-token', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'csrfToken'])->name('csrf-token');
-            });
-        // Route::prefix('core')
-        // ->name('core-api.')
-        // ->group(function () {
-        Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
-        // });
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+*/
+
+// Public routes
+Route::prefix('')->group(function () {
+    // Auth routes
+    Route::post('/auth/register', [AuthAPIController::class, 'register']);
+    Route::post('/auth/login', [AuthAPIController::class, 'login']);
+    
+    // Health check
+    Route::get('/health', function () {
+        return response()->json([
+            'status' => 'ok',
+            'service' => 'coco-core',
+            'version' => '1.0.0'
+        ]);
     });
+});
+
+// Protected routes
+// Route::prefix('v1')->middleware('guest')->group(function () {
+//         Route::prefix('core')
+//         ->name('core-api.')
+//         ->group(function () {
+//         Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
+//         });
+//     });
 // Route::get('settings', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
 
-Route::prefix('core')
+Route::prefix('/core')
     ->middleware([
         'guest',
         // 'kyc.verified',
@@ -51,6 +54,8 @@ Route::prefix('core')
         // 'throttle:codizium_core',
     ])
     ->group(function () {
+        Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
+
         // app settings route
         Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
@@ -102,10 +107,25 @@ Route::middleware(['auth:sanctum'])
                 });
 
                 // organization route
-                Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
+                Route::resource('org', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
                 Route::resource('artifacts', \Codizium\CocoCore\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
                 Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
                 Route::resource('attachments', \Codizium\CocoCore\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
+
+                // Plans and Subscriptions
+                Route::resource('plans', \Codizium\CocoCore\Controllers\API\PlanAPIController::class)->except(['edit', 'create']);
+                Route::resource('subscriptions', \Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class)->except(['edit', 'create']);
+                Route::post('subscriptions/{id}/cancel', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'cancel']);
+                Route::post('subscriptions/{id}/suspend', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'suspend']);
+                Route::post('subscriptions/{id}/reactivate', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'reactivate']);
+                Route::get('subscriptions/{id}/history', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'history']);
+
+                // Subscription Payments
+                Route::resource('payments', \Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class)->except(['edit', 'create', 'store', 'update', 'destroy']);
+                Route::post('payments/{id}/process', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'process']);
+                Route::post('payments/callback', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'callback']);
+                Route::get('payments/overdue/list', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'overdue']);
+                Route::get('payments/statistics', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'statistics']);
 
 
 

@@ -35,18 +35,16 @@ class PaystackManager
 
     public function initializePayment(array $data)
     {
-        try
-        {
+        try {
             $url = $this->baseUrl . "transaction/initialize";
-        if (Route::has('fin-api.payment.callback'))
-            $data['callback_url'] =  route('fin-api.payment.callback') ;
+            if (Route::has('fin-api.payment.callback'))
+                $data['callback_url'] =  route('fin-api.payment.callback');
 
-        $data = http_build_query($data);
-        $res = $this->curl->request($url, 'POST', $data);
+            $data = http_build_query($data);
+            $res = $this->curl->request($url, 'POST', $data);
 
-        return json_decode($res, false);
-        }catch (\Exception $e)
-        {
+            return json_decode($res, false);
+        } catch (\Exception $e) {
             return json_decode($e->getMessage(), false);
         }
     }
@@ -58,8 +56,8 @@ class PaystackManager
 
         while ($attempts < $maxRetries) {
             try {
-                $url = $this->baseUrl ."transaction/verify/{$reference}";
-                $data = $this->curl->request($url,"GET");
+                $url = $this->baseUrl . "transaction/verify/{$reference}";
+                $data = $this->curl->request($url, "GET");
                 $response = json_decode($data, false);
 
                 // Check if the response indicates success
@@ -88,7 +86,6 @@ class PaystackManager
                     sleep($delay);
                     $delay *= 2; // Exponential backoff
                 }
-
             } catch (\Exception $e) {
                 $attempts++;
                 \Log::error('Paystack verification exception', [
@@ -150,7 +147,7 @@ class PaystackManager
     {
         $url = $this->baseUrl . 'transfer/bulk';
         $data = http_build_query($data);
-        $res = $this->curl->request($url,'POST', $data);
+        $res = $this->curl->request($url, 'POST', $data);
         return json_decode($res, false);
     }
 
@@ -204,7 +201,6 @@ class PaystackManager
                     sleep($delay);
                     $delay *= 2;
                 }
-
             } catch (\Exception $e) {
                 $attempts++;
                 \Log::error('Paystack transfer verification exception', [
@@ -260,49 +256,55 @@ class PaystackManager
 
     public function createDedicatedAccount(array $data)
     {
-        $url = $this->baseUrl . "dedicated_account";
-        $data = http_build_query($data);
-        $res = $this->curl->request($url, 'POST', $data);
-        // $res = [
-        //     "status" => false,
-        //     "message" => "NUBAN successfully created",
-        //     "data" => [
-        //         "bank" => [
-        //             "name" => "Wema Bank",
-        //             "id" => 20,
-        //             "slug" => "wema-bank"
-        //         ],
-        //         "account_name" => "KAROKART / RHODA CHURCH",
-        //         "account_number" => "9930000737",
-        //         "assigned" => false,
-        //         "currency" => "NGN",
-        //         "metadata" => null,
-        //         "active" => false,
-        //         "id" => 253,
-        //         "created_at" => "2019-12-12T12:39:04.000Z",
-        //         "updated_at" => "2020-01-06T15:51:24.000Z",
-        //         "assignment" => [
-        //             "integration" => 100043,
-        //             "assignee_id" => 7454289,
-        //             "assignee_type" => "Customer",
-        //             "expired" => false,
-        //             "account_type" => "PAY-WITH-TRANSFER-RECURRING",
-        //             "assigned_at" => "2020-01-06T15:51:24.764Z"
-        //         ],
-        //         "customer" => [
-        //             "id" => 7454289,
-        //             "first_name" => "RHODA",
-        //             "last_name" => "CHURCH",
-        //             "email" => "rhodachurch@email.com",
-        //             "customer_code" => "CUS_kpb3qj71u1m0rw8",
-        //             "phone" => "+2349053267565",
-        //             "risk_action" => "default"
-        //         ]
-        //     ]
-        // ];
 
-        
-        return json_decode($res, false);
+
+        if (app()->environment(['local', 'development'])) {
+            $res = [
+                "status" => false,
+                "message" => "NUBAN successfully created",
+                "data" => [
+                    "bank" => [
+                        "name" => "Wema Bank",
+                        "id" => 20,
+                        "slug" => "wema-bank"
+                    ],
+                    "account_name" => $data['first_name'] . ' ' . $data['last_name'],
+                    "account_number" => "9930000737",
+                    "assigned" => false,
+                    "currency" => "NGN",
+                    "metadata" => null,
+                    "active" => false,
+                    "id" => 253,
+                    "created_at" => "2019-12-12T12:39:04.000Z",
+                    "updated_at" => "2020-01-06T15:51:24.000Z",
+                    "assignment" => [
+                        "integration" => 100043,
+                        "assignee_id" => 7454289,
+                        "assignee_type" => "Customer",
+                        "expired" => false,
+                        "account_type" => "PAY-WITH-TRANSFER-RECURRING",
+                        "assigned_at" => "2020-01-06T15:51:24.764Z"
+                    ],
+                    "customer" => [
+                        "id" => $data['user_id'],
+                        "first_name" => $data['first_name'],
+                        "last_name" => $data['last_name'],
+                        "email" => $data['email'],
+                        "customer_code" => "CUS_kpb3qj71u1m0rw8",
+                        "phone" => $data['phone_number'],
+                        "risk_action" => "default"
+                    ]
+                ]
+            ];
+            $res = json_encode($res);
+        } else {
+            $url = $this->baseUrl . "dedicated_account";
+            $data = http_build_query($data);
+            $res = $this->curl->request($url, 'POST', $data);
+        }
+
+
+        return json_decode($res, true);
     }
 
     public function assignDedicatedAccount(array $data)
@@ -355,18 +357,18 @@ class PaystackManager
 
     public function splitDVATransaction(array $data)
     {
-        $url = $this->baseUrl .'dedicated_account/split';
+        $url = $this->baseUrl . 'dedicated_account/split';
         $data = http_build_query($data);
-        $res = $this->curl->request($url,'POST', $data);
+        $res = $this->curl->request($url, 'POST', $data);
 
         return json_decode($res, false);
     }
 
     public function removeSplitDVATransaction(array $data)
     {
-        $url = $this->baseUrl .'dedicated_account/split';
+        $url = $this->baseUrl . 'dedicated_account/split';
         $data = http_build_query($data);
-        $res = $this->curl->request($url,'DEL', $data);
+        $res = $this->curl->request($url, 'DEL', $data);
 
         return json_decode($res, false);
     }
@@ -515,7 +517,6 @@ class PaystackManager
                     ]);
                     sleep(1); // Short delay before retry
                 }
-
             } catch (\Exception $e) {
                 $attempts++;
                 \Log::error('Paystack payment initialization exception', [

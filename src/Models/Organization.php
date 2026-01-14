@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Permission\Traits\HasPermissions;
 use Spatie\Permission\Traits\HasRoles;
 
-class Organization extends BaseModel
+class Organization extends Model
 {
 
     use HasFactory,
@@ -97,6 +97,38 @@ class Organization extends BaseModel
     public function ledger()
     {
         return $this->hasMany(Ledger::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get all subscriptions for this organization
+     */
+    public function subscriptions()
+    {
+        return $this->hasMany(\Codizium\CocoCore\Models\Subscription::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get the active subscription for this organization
+     */
+    public function activeSubscription()
+    {
+        return $this->subscriptions()->active()->first();
+    }
+
+    /**
+     * Get all subscription payments for this organization
+     */
+    public function subscriptionPayments()
+    {
+        return $this->hasMany(\Codizium\CocoCore\Models\SubscriptionPayment::class, 'organization_id', 'id');
+    }
+
+    /**
+     * Get successful subscription payments for this organization
+     */
+    public function successfulSubscriptionPayments()
+    {
+        return $this->subscriptionPayments()->successful();
     }
 
     /**
