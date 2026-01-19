@@ -12,7 +12,7 @@ class MemberService
     public function create(array $data)
     {
 
-        $member = Member::createOrRestore($data);
+        $member = Member::create($data);
         return $member;
     }
 

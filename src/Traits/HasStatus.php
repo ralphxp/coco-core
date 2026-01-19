@@ -86,7 +86,7 @@ trait HasStatus
     /**
      * Activate the model
      */
-    public function activate(string $reason = null): bool
+    public function activate( $reason = null): bool
     {
         return $this->status()->updateOrCreate(
             [],
@@ -103,7 +103,7 @@ trait HasStatus
     /**
      * Deactivate the model
      */
-    public function deactivate(string $reason = null): bool
+    public function deactivate( $reason = null): bool
     {
         return $this->status()->updateOrCreate(
             [],
@@ -120,7 +120,7 @@ trait HasStatus
     /**
      * Toggle model status
      */
-    public function toggleStatus(string $reason = null): bool
+    public function toggleStatus( $reason = null): bool
     {
         if ($this->isActive()) {
             return $this->deactivate($reason);

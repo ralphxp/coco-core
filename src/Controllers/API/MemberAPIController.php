@@ -48,15 +48,8 @@ class MemberAPIController extends BaseController
     {
         DB::beginTransaction();
         try {
-            // dd();
-            
             $data = $request->validated();
             $hasVirtualAccount = $org->hasFeature('virtual_accounts');
-            $acc =  $this->paystackService->createDedicatedAccount([
-                "customer" => $data['user_id'],
-                "preferred_bank" => "wema-bank",
-                ...$data
-            ]);
 
             if(!$request->user_id)
             {
@@ -70,7 +63,16 @@ class MemberAPIController extends BaseController
                 $user->assignRole('member');
 
                $data['user_id'] = $user->id;
+            }else{
+                $user = User::findOrFail($request->user_id);
+                $user->assignRole('member');
             }
+
+            $acc =  $this->paystackService->createDedicatedAccount([
+                "customer" => $data['user_id'],
+                "preferred_bank" => "wema-bank",
+                ...$data
+            ]);
 
             if ($acc && $acc['status'] ) {
                 $data["account_number"] = $acc['data']['account_number'];
@@ -87,7 +89,7 @@ class MemberAPIController extends BaseController
                 ];
                 $account = $this->accountService->create_account($data);
             } else {
-               $data['currency'] = "NGN";r 
+               $data['currency'] = "NGN";
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $account = $this->accountService->create_account($data);
@@ -109,6 +111,7 @@ class MemberAPIController extends BaseController
             );
         } catch (\Exception $e) {
             DB::rollBack();
+            // throw $e;
             return $this->response->error(
                 'Failed to create member: ' . $e->getMessage(),
                 500,

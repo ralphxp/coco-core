@@ -52,7 +52,7 @@ class RequestResponseLogging
             'body_size' => strlen($request->getContent()),
         ];
 
-        Log::channel('requests')->info('Incoming Request', $logData);
+        Log::info('Incoming Request', $logData);
     }
 
     /**
@@ -70,7 +70,7 @@ class RequestResponseLogging
         ];
 
         $level = $response->getStatusCode() >= 400 ? 'warning' : 'info';
-        Log::channel('requests')->$level('Response', $logData);
+        Log::$level('Response', $logData);
     }
 
     /**
