@@ -14,7 +14,7 @@ return new class extends Migration
         if (Schema::hasTable("core_members")) {
             if (!Schema::hasColumn("core_members", "user_id")) {
                 Schema::table("core_members", function (Blueprint $table) {
-                    $table->foreignUuid("user_id")->after('id')->references("id")->on("users");
+                    $table->foreignUuid("user_id")->after('id');
                 });
             }
         }
@@ -28,7 +28,7 @@ return new class extends Migration
         if (Schema::hasTable("core_members")) {
             if (Schema::hasColumn("core_members", "user_id")) {
                 Schema::table("core_members", function (Blueprint $table) {
-                    $table->dropForeign("user_id");
+                    $table->dropColumn("user_id");
                 });
             }
         }

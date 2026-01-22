@@ -13,8 +13,8 @@ return new class extends Migration
     {
         Schema::create('kyc_audit_logs', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->foreignUuid('member_id')->constrained('core_members')->onDelete('cascade');
-            $table->foreignUuid('performed_by')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignUuid('member_id');
+            $table->foreignUuid('performed_by');
             $table->enum('action', ['submitted', 'updated', 'approved', 'rejected', 'reviewed']);
             $table->enum('previous_status', ['pending', 'verified', 'rejected', 'in_review'])->nullable();
             $table->enum('new_status', ['pending', 'verified', 'rejected', 'in_review']);
