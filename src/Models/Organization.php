@@ -35,7 +35,7 @@ class Organization extends Model
         HasStatus;
     protected $table = 'i_organizations';
     protected $connection = 'mysql';
-    
+
     protected $fillable = [
         'name',
         'address',
@@ -73,6 +73,11 @@ class Organization extends Model
     public function members()
     {
         return $this->hasMany(Member::class, 'organization_id', 'id');
+    }
+
+    public function member_requests()
+    {
+        return $this->hasMany(MemberRequest::class, 'organization_id', 'id');
     }
 
     public function deposits()

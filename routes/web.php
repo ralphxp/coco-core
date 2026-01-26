@@ -1,8 +1,11 @@
 <?php
 
+use Codizium\CocoCore\CocoCore;
+use Codizium\CocoCore\Controllers\Web\MemberWebController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth','throttle:codizium_core'])
+// \CocoCore::seed_roles();
+Route::middleware(['auth', 'throttle:codizium_core'])
     ->group(function () {
         Route::name('core.')
             ->prefix('core')
@@ -10,6 +13,11 @@ Route::middleware(['auth','throttle:codizium_core'])
                 Route::view('users', 'coco-core::pages.users.index', [
                     // 'users' => User::all()
                 ])->name('users');
+
+                Route::resource('members', MemberWebController::class);
+                Route::get('membership/requests', [MemberWebController::class, 'memberRequests'])->name('members.requests');
+                Route::post('membership/{id}', [MemberWebController::class, 'approveMembership'])->name('members.requests.approve');
+                Route::post('membership/{id}', [MemberWebController::class, 'rejectMembership'])->name('members.requests.reject');
             });
 
         Route::name('org.')
@@ -29,4 +37,9 @@ Route::middleware(['auth','throttle:codizium_core'])
                 Route::view('admin', 'coco-core::pages.management.index#admin')->name('admin');
                 Route::view('analytics', 'coco-core::pages.management.index')->name('analytics');
             });
+
+        // Route::name('members')
+        // ->group(function(){
+
+        // });         
     });

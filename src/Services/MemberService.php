@@ -19,7 +19,7 @@ class MemberService
     public function create_with_user(array $data)
     {
         $data['password'] = bcrypt($data['password'] ?? 'password');
-        $data['username'] = $data['username'] ?? strtolower($data['first_name'] . '.' . $data['last_name']).'1234';
+        $data['username'] = $data['username'] ?? strtolower($data['first_name'] . '.' . $data['last_name']) . '1234';
         $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
         $user = User::create($data);
         $this->create([

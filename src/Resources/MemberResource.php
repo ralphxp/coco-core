@@ -25,7 +25,8 @@ class MemberResource extends JsonResource
             'state' => $this->state,
             'country' => $this->country,
             'postal_code' => $this->postal_code,
-            'status' => $this->isActive()?'Active':'Inactive',
+            // 'user' => UserResource::collection($this->user)->toArray($request),
+            'status' => $this->isActive() ? 'Active' : 'Inactive',
             // KYC Fields
             'kyc_status' => $this->kyc_status,
             'bvn' => $this->bvn,

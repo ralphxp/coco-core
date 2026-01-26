@@ -218,10 +218,25 @@ if (!function_exists('to_base64')) {
     }
 }
 
-if(!function_exists('hasFeature'))
-{
+if (!function_exists('hasFeature')) {
     function hasFeature($model, $feature)
     {
         return $model->hasFeature($feature);
+    }
+}
+
+if (!function_exists('concat')) {
+    function str_concat(mixed ...$args)
+    {
+        (string) $str = '';
+        foreach ($args as $arg) {
+            if (is_array($arg)) {
+                $str .= implode('', $arg);
+            } else {
+                $str .= $arg;
+            }
+        }
+
+        return $str;
     }
 }

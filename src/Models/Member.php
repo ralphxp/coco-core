@@ -2,7 +2,7 @@
 
 namespace Codizium\CocoCore\Models;
 
-use App\Models\User;
+
 use Codizium\CocoCore\Enums\KycStatus;
 use Codizium\LoanModule\Models\Loan;
 
@@ -65,13 +65,14 @@ class Member extends BaseModel
         return $this->hasMany(Loan::class, 'member_id', 'id');
     }
 
-    public function group_loans()  {
+    public function group_loans()
+    {
         return $this->belongsToMany(Loan::class);
     }
 
     public function user()
     {
-        return $this->belongsTo(User::class,'user_id', 'id', 'id');
+        return $this->belongsTo(User::class, 'user_id', 'id');
     }
 
     public function kycVerifier()

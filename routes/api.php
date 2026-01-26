@@ -90,7 +90,7 @@ Route::middleware(['auth:sanctum'])
                 Route::post('lookup/username', [\Codizium\CocoCore\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
 
                 // member routes
-                Route::resource('members', \Codizium\CocoCore\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
+                // Route::resource('members', \Codizium\CocoCore\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
                 // Roles
                 Route::resource('roles', RoleAPIController::class)->except(['create', 'edit', 'show']);
