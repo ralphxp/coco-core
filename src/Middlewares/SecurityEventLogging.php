@@ -42,9 +42,9 @@ class SecurityEventLogging
 
         // Log security events
         if ($this->isSecurityEvent($request, $response)) {
-            Log::channel('security')->warning('Security Event', $logData);
+            Log::warning('Security Event', $logData);
         } elseif (config('coco.log_all_requests', false)) {
-            Log::channel('security')->info('Request Logged', $logData);
+            Log::info('Request Logged', $logData);
         }
 
         return $response;

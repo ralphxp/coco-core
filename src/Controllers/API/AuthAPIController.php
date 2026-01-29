@@ -32,7 +32,7 @@ class AuthAPIController extends BaseController
     {
         try {
             $validated = $request->validated();
-            
+
             $user = User::create([
                 ...$validated,
                 'name' => "{$validated['first_name']} {$validated['last_name']}"
@@ -80,11 +80,13 @@ class AuthAPIController extends BaseController
 
             $fields = $request->validated();
             $user = User::where('email', $fields['email'])->first();
-
+            Log::info('Login Message', [
+                ...$fields
+            ]);
             // Increment rate limiter on failed attempt
             if (!$user || !Hash::check($fields['password'], $user->password)) {
                 RateLimiter::hit($key);
-                
+
                 return $this->response->error(
                     'Invalid email or password.',
                     401,
@@ -100,7 +102,10 @@ class AuthAPIController extends BaseController
 
             // Create token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-            
+            Log::info('Login Message', [
+                ...$user->toArray()
+            ]);
+
             return $this->response->success([
                 'user' => (new UserResource($user))->toArray($request),
                 'token' => $token,
@@ -144,7 +149,7 @@ class AuthAPIController extends BaseController
     {
         try {
             $user = $request->user();
-            
+
             if (!$user) {
                 return $this->response->unauthorized('User not authenticated');
             }
@@ -182,7 +187,7 @@ class AuthAPIController extends BaseController
 
             // Create new token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-            Log::info('User token ='. $token);
+            Log::info('User token =' . $token);
             return $this->response->success([
                 'token' => $token,
                 'expires_at' => now()->addMinutes(20)->toISOString(),
