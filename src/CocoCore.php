@@ -36,7 +36,6 @@ class CocoCore
             'admin',
             'cashier',
             'member',
-            'cashier',
             'auditor',
             'stakeholder',
             'supervisor',
@@ -45,14 +44,26 @@ class CocoCore
             'accountant'
         ];
 
-        if (Schema::hasTable('roles')) {
+        try {
+            // Check if roles table exists before seeding
+            if (!Schema::hasTable('roles')) {
+                \Log::warning('Roles table does not exist, skipping role seeding');
+                return;
+            }
+            
             foreach ($roles as $role) {
-                Role::createOrFirst([
+                // Update existing roles with empty guard_name to use 'web' guard
+                Role::where('name', $role)->where('guard_name', '')->update(['guard_name' => 'web']);
+                
+                Role::updateOrCreate([
                     'name' => $role,
                     'guard_name' => 'web',
                     
-                ], ['organization_id' => $org?->id ?? null]);
+                ]);
             }
+            \Log::info('Roles seeded successfully', ['roles_count' => count($roles)]);
+        } catch (\Exception $e) {
+            \Log::error('Failed to seed roles', ['error' => $e->getMessage()]);
         }
     }
 

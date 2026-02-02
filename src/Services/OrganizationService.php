@@ -40,27 +40,69 @@ class OrganizationService
 
             // Determine the website value based on domain type
             $baseDomain = parse_url(config('app.url'), PHP_URL_HOST);
-            $data['website'] = $data['has_existing_domain'] 
-                ? $data['website']  
-                : ($data['app_url'] ? $data['app_url'] . '.' . $baseDomain : null);
+            $data['website'] = $data['basicInfo']['has_existing_domain'] 
+                ? $data['basicInfo']['website']  
+                : ($data['basicInfo']['app_url'] ? $data['basicInfo']['app_url'] . '.' . $baseDomain : null);
 
-            $org = Organization::createOrRestore($data);
-            // app()->instance(Organization::class, $org);
+            // Prepare organization data from nested structure
+            $orgData = [
+                'id' => $data['id'],
+                'name' => $data['basicInfo']['name'],
+                'type' => $data['basicInfo']['type'] ?? null,
+                'industry' => $data['basicInfo']['industry'] ?? null,
+                'phone' => $data['contactDetails']['phone'],
+                'email' => $data['contactDetails']['email'],
+                'address' => $data['contactDetails']['address'] ?? null,
+                'city' => $data['contactDetails']['city'] ?? null,
+                'state' => $data['contactDetails']['state'] ?? null,
+                'zip' => $data['contactDetails']['zip'] ?? null,
+                'country' => $data['contactDetails']['country'] ?? null,
+                'website' => $data['website'],
+                'description' => $data['basicInfo']['description'] ?? null,
+            ];
+
+            $org = Organization::createOrRestore($orgData);
+            app()->instance(Organization::class, $org);
 
             $org->setFeatureValue('finance', 'true');
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
-            $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
+            $org->addArtifact(['name' => 'site_description', 'value' => $data['basicInfo']['description'] ?? "This is the site of " . $org->name]);
 
-            \CocoCore::seed_roles($org);
+            \CocoCore::seed_roles();
 
-            // Create admin user
+            // Create admin user from nested data
             $data['organization_id'] = $org->id;
-            $data['email'] = $data['admin_email'];
-            $data['password'] = $data['admin_password'];
-            $data['first_name'] = $data['admin_first_name'];
-            $data['last_name'] = $data['admin_last_name'] ?? '';
-            $user = $this->userService->create($data, true);
-            $user?->assignRole('admin');
+            $userData = [
+                'organization_id' => $org->id,
+                'email' => $data['adminInfo']['email'],
+                'password' => $data['adminInfo']['password'],
+                'first_name' => $data['adminInfo']['first_name'],
+                'last_name' => $data['adminInfo']['last_name'] ?? '',
+                'username' => $data['adminInfo']['username'] ?? null,
+                'phone' => $data['adminInfo']['phone'] ?? null,
+            ];
+            $user = $this->userService->create($userData, true);
+            
+            // Assign admin role to user with proper error handling
+            if ($user) {
+                try {
+                    $user->assignRole('admin');
+                    Log::info('Admin role assigned successfully', [
+                        'user_id' => $user->id,
+                        'organization_id' => $org->id,
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error('Failed to assign admin role', [
+                        'user_id' => $user->id,
+                        'organization_id' => $org->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            } else {
+                Log::warning('User creation returned null, cannot assign role', [
+                    'organization_id' => $org->id,
+                ]);
+            }
 
             Log::info("Organization created successfully", [
                 'id' => $org->id,
@@ -75,7 +117,7 @@ class OrganizationService
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Organization creation failed", [
-                'name' => $data['name'] ?? 'unknown',
+                'name' => $data['basicInfo']['name'] ?? 'unknown',
                 'error' => $e->getMessage(),
             ]);
             throw $e;
@@ -94,20 +136,20 @@ class OrganizationService
 
             // Determine the website value based on domain type
             $baseDomain = parse_url(config('app.url'), PHP_URL_HOST);
-            $website = $data['has_existing_domain'] 
-                ? $data['website']  
-                : ($data['app_url'] ? $data['app_url'] . '.' . $baseDomain : null);
+            $website = $data['basicInfo']['has_existing_domain'] 
+                ? $data['basicInfo']['website']  
+                : ($data['basicInfo']['app_url'] ? $data['basicInfo']['app_url'] . '.' . $baseDomain : null);
 
             // Domain provisioning via cPanel
             $domainStatus = 'pending';
             if ($website && $this->cpanelDomain) {
                 Log::info('Starting domain provisioning', [
                     'website' => $website,
-                    'has_existing_domain' => $data['has_existing_domain'] ?? false,
+                    'has_existing_domain' => $data['basicInfo']['has_existing_domain'] ?? false,
                 ]);
 
                 try {
-                    if ($data['has_existing_domain'] ?? false) {
+                    if ($data['basicInfo']['has_existing_domain'] ?? false) {
                         // Add domain alias/pointer
                         $aliasResult = $this->cpanelDomain->addDomainAlias($website);
                         if (!$aliasResult['success']) {
@@ -118,10 +160,10 @@ class OrganizationService
                         }
                     } else {
                         // Create subdomain
-                        $subdomainResult = $this->cpanelDomain->createSubdomain($data['app_url'], $baseDomain);
+                        $subdomainResult = $this->cpanelDomain->createSubdomain($data['basicInfo']['app_url'], $baseDomain);
                         if (!$subdomainResult['success']) {
                             Log::warning('Failed to create subdomain, continuing anyway', [
-                                'subdomain' => $data['app_url'] . '.' . $baseDomain,
+                                'subdomain' => $data['basicInfo']['app_url'] . '.' . $baseDomain,
                                 'error' => $subdomainResult['error'],
                             ]);
                         }
@@ -150,26 +192,26 @@ class OrganizationService
                 $domainStatus = 'none';
             }
 
-            // Prepare organization data
+            // Prepare organization data from nested structure
             $orgData = [
                 'id' => $data['id'],
-                'name' => $data['name'],
-                'type' => $data['type'] ?? null,
-                'industry' => $data['industry'] ?? null,
-                'phone' => $data['phone'],
-                'email' => $data['email'],
-                'address' => $data['address'] ?? null,
-                'city' => $data['city'] ?? null,
-                'state' => $data['state'] ?? null,
-                'zip' => $data['zip'] ?? null,
-                'country' => $data['country'] ?? null,
+                'name' => $data['basicInfo']['name'],
+                'type' => $data['basicInfo']['type'] ?? null,
+                'industry' => $data['basicInfo']['industry'] ?? null,
+                'phone' => $data['contactDetails']['phone'],
+                'email' => $data['contactDetails']['email'],
+                'address' => $data['contactDetails']['address'] ?? null,
+                'city' => $data['contactDetails']['city'] ?? null,
+                'state' => $data['contactDetails']['state'] ?? null,
+                'zip' => $data['contactDetails']['zip'] ?? null,
+                'country' => $data['contactDetails']['country'] ?? null,
                 'website' => $website,
-                'description' => $data['description'] ?? null,
+                'description' => $data['basicInfo']['description'] ?? null,
                 'domain_status' => $domainStatus,
                 'meta_info' => [
-                    'industry' => $data['industry'] ?? null,
-                    'has_existing_domain' => $data['has_existing_domain'] ?? false,
-                    'app_url' => $data['app_url'] ?? null,
+                    'industry' => $data['basicInfo']['industry'] ?? null,
+                    'has_existing_domain' => $data['basicInfo']['has_existing_domain'] ?? false,
+                    'app_url' => $data['basicInfo']['app_url'] ?? null,
                 ],
             ];
 
@@ -178,24 +220,44 @@ class OrganizationService
 
             $org->setFeatureValue('finance', 'true');
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
-            $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
+            $org->addArtifact(['name' => 'site_description', 'value' => $data['basicInfo']['description'] ?? "This is the site of " . $org->name]);
 
             \CocoCore::seed_roles($org);
 
-            // Create admin user
+            // Create admin user from nested data
             $userData = [
                 'organization_id' => $org->id,
-                'email' => $data['admin_email'],
-                'password' => $data['admin_password'],
-                'first_name' => $data['admin_first_name'],
-                'last_name' => $data['admin_last_name'] ?? '',
-                'username' => $data['admin_username'] ?? null,
-                'phone' => $data['admin_phone'] ?? null,
+                'email' => $data['adminInfo']['email'],
+                'password' => $data['adminInfo']['password'],
+                'first_name' => $data['adminInfo']['first_name'],
+                'last_name' => $data['adminInfo']['last_name'] ?? '',
+                'username' => $data['adminInfo']['username'] ?? null,
+                'phone' => $data['adminInfo']['phone'] ?? null,
                 'meta_info' => [],
             ];
 
             $user = $this->userService->create($userData, true);
-            $user?->assignRole('admin');
+            
+            // Assign admin role to user with proper error handling
+            if ($user) {
+                try {
+                    $user->assignRole('admin');
+                    Log::info('Admin role assigned successfully', [
+                        'user_id' => $user->id,
+                        'organization_id' => $org->id,
+                    ]);
+                } catch (\Exception $e) {
+                    Log::error('Failed to assign admin role', [
+                        'user_id' => $user->id,
+                        'organization_id' => $org->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            } else {
+                Log::warning('User creation returned null, cannot assign role', [
+                    'organization_id' => $org->id,
+                ]);
+            }
 
             Log::info("Organization created successfully with admin", [
                 'id' => $org->id,
@@ -211,7 +273,7 @@ class OrganizationService
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error("Organization creation failed", [
-                'name' => $data['name'] ?? 'unknown',
+                'name' => $data['basicInfo']['name'] ?? 'unknown',
                 'error' => $e->getMessage(),
             ]);
             throw $e;
@@ -475,9 +537,10 @@ class OrganizationService
                     'to' => $org->email,
                 ]);
 
-                Mail::to($org->email)
-                    ->queue(new OrganizationCreated($organizationData, $adminData, $appUrl))
-                    ->onQueue('emails');
+                Mail::to($org->email)->queue(
+                    new OrganizationCreated($organizationData, $adminData, $appUrl),
+                    'emails'
+                );
             }
 
             // Send to admin user email (if different from org email)
@@ -487,9 +550,10 @@ class OrganizationService
                     'to' => $user->email,
                 ]);
 
-                Mail::to($user->email)
-                    ->queue(new OrganizationCreated($organizationData, $adminData, $appUrl))
-                    ->onQueue('emails');
+                Mail::to($user->email)->queue(
+                    new OrganizationCreated($organizationData, $adminData, $appUrl),
+                    'emails'
+                );
             }
 
             Log::info('Organization creation emails queued successfully', [
