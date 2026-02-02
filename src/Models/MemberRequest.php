@@ -2,8 +2,11 @@
 
 namespace Codizium\CocoCore\Models;
 
+use Codizium\CocoCore\Traits\HasStatus;
+
 class MemberRequest extends BaseModel
 {
+    use HasStatus;
     protected $table = 'core_member_request';
     protected $fillable = [
         'user_id',

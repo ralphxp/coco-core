@@ -25,7 +25,9 @@ class UserResource extends JsonResource
             'roles' => $this->roles->pluck('name'),
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
-            'status' => $this->isActive() ? 'Active' : 'Inactive'
+            'status' => $this->isActive() ? 'Active' : 'Inactive',
+            'has_pending_member_request' => $this->hasMemberRequestPending(),
+            'member_request_status' => $this->member_request->status ?? 'pending',
         ];
     }
 }

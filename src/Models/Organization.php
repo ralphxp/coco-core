@@ -50,7 +50,8 @@ class Organization extends Model
         'firs_tin',
         'meta_data',
         'type',
-        'database_connection'
+        'database_connection',
+        'is_default'
     ];
 
     protected $casts = [
@@ -58,7 +59,8 @@ class Organization extends Model
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',
         'meta_data' => 'array',
-        'database_connection' => 'bool'
+        'database_connection' => 'bool',
+        'is_default' => 'bool',
     ];
 
     /**

@@ -84,4 +84,23 @@ class User extends Authenticatable
     {
         return $this->belongsTo(\Codizium\CocoCore\Models\Organization::class, 'organization_id', 'id');
     }
+
+    public function member_requests()
+    {
+        return $this->hasMany(\Codizium\CocoCore\Models\MemberRequest::class, 'user_id', 'id');
+    }
+
+    public function hasMemberRequestPending(): bool
+    {
+        $organizationId = $this->organization_id;
+        return $this->member_requests()
+            ->where('organization_id', $organizationId)
+            ->where('status', 'pending')
+            ->exists();
+    }
+
+    public function isMemberOfOrganization(string $organizationId): bool
+    {
+        return $this->member && $this->member->organization_id === $organizationId;
+    }
 }

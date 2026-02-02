@@ -4,11 +4,12 @@ namespace Codizium\CocoCore\Models;
 
 
 use Codizium\CocoCore\Enums\KycStatus;
+use Codizium\CocoCore\Traits\HasStatus;
 use Codizium\LoanModule\Models\Loan;
 
 class Member extends BaseModel
 {
-
+    use HasStatus;
     protected $table = "core_members";
 
     protected $casts = [

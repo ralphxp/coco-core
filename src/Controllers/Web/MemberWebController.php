@@ -3,6 +3,7 @@
 namespace Codizium\CocoCore\Controllers\Web;
 
 use Codizium\CocoCore\Controllers\BaseController;
+use Codizium\CocoCore\Jobs\SendMembershipStatusJob;
 use Codizium\CocoCore\Managers\PaystackManager;
 use Codizium\CocoCore\Models\Organization;
 use Codizium\CocoCore\Models\User;
@@ -187,6 +188,13 @@ class MemberWebController extends BaseController
             $member->account = $account;
             $newMember->update(['status' => 'approved']);
 
+            // Send membership approved email
+            SendMembershipStatusJob::dispatch(
+                $user->id,
+                $org->name,
+                'approved'
+            );
+
             DB::commit();
 
             return back()->with('success', "Member approved");
@@ -208,7 +216,12 @@ class MemberWebController extends BaseController
 
         $member_request->update(['status' => 'rejected']);
 
-        // dd($member_request);
+        // Send membership rejected email
+        SendMembershipStatusJob::dispatch(
+            $member_request->user_id,
+            $org->name,
+            'rejected'
+        );
 
         return back()->with('success', 'Membership request rejected successfully.');
     }

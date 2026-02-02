@@ -43,6 +43,7 @@ class OrganizationMiddleware
         $organization = Organization::where('website', $host)
             ->orWhere('website', $schemeHost)
             ->orWhere('website', $uri)
+            ->orWhere('is_default', true)
             ->first();
 
         if (!$organization) {
@@ -107,6 +108,7 @@ class OrganizationMiddleware
         }
 
         $request->merge(['organization' => $organization]);
+        Config::set('app.name', $organization->name);
         app()->instance(Organization::class, $organization);
         config(['tenancy.organization' => $organization]);
 

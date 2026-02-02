@@ -7,7 +7,6 @@ use Codizium\CocoCore\Traits\BelongsToOrganization;
 use Codizium\CocoCore\Traits\HasArtifact;
 use Codizium\CocoCore\Traits\HasAttachment;
 use Codizium\CocoCore\Traits\HasCuid;
-use Codizium\CocoCore\Traits\HasStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -24,8 +23,7 @@ abstract class BaseModel extends Model
         SoftDeletes,
         HasAttachment,
         HasArtifact,
-        BelongsToOrganization,
-        HasStatus;
+        BelongsToOrganization;
 
     protected $keyType = 'string';
     protected $primaryKey = 'id';

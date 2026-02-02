@@ -1,8 +1,11 @@
 <?php
 namespace Codizium\CocoCore\Models;
 
+use Codizium\CocoCore\Traits\HasStatus;
+
 class Feature extends BaseModel
 {
+    use HasStatus;
     protected $table = 'i_features';
     protected $fillable = [
         'name',

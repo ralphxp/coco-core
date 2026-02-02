@@ -17,12 +17,24 @@ Route::prefix('')->group(function () {
     // Auth routes
     Route::post('/auth/register', [AuthAPIController::class, 'register']);
     Route::post('/auth/login', [AuthAPIController::class, 'login']);
+    Route::post('/auth/send-otp', [AuthAPIController::class, 'sendOtp']);
+    Route::post('/auth/verify-otp', [AuthAPIController::class, 'verifyOtp']);
+    
+    // Password reset routes
+    Route::post('/auth/password-reset/send-pin', [AuthAPIController::class, 'sendPasswordResetPin']);
+    Route::post('/auth/password-reset/verify-pin', [AuthAPIController::class, 'verifyPasswordResetPin']);
+    Route::post('/auth/password-reset/reset', [AuthAPIController::class, 'resetPassword']);
+    
+    // Registration flow routes
+    Route::post('/auth/initiate-registration', [AuthAPIController::class, 'initiateRegistration']);
+    Route::post('/auth/verify-registration-otp', [AuthAPIController::class, 'verifyRegistrationOtp']);
+    Route::post('/auth/complete-registration', [AuthAPIController::class, 'completeRegistration']);
     
     // Health check
     Route::get('/health', function () {
         return response()->json([
             'status' => 'ok',
-            'service' => 'coco-core',
+            'service' => 'codizium core',
             'version' => '1.0.0'
         ]);
     });
@@ -70,6 +82,27 @@ Route::middleware(['auth:sanctum'])
     ->group(function () {
         Route::post('auth/logout', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'logout'])->name('api.logout');
         Route::post('auth/refresh', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'refresh'])->name('api.refresh');
+        
+        // MFA routes
+        Route::prefix('auth/mfa')->name('auth.mfa.')->group(function () {
+            Route::get('/status', [AuthAPIController::class, 'getMFAStatus'])->name('status');
+            Route::post('/setup', [AuthAPIController::class, 'setupMFA'])->name('setup');
+            Route::post('/verify', [AuthAPIController::class, 'verifyMFASetup'])->name('verify');
+            Route::post('/disable', [AuthAPIController::class, 'disableMFA'])->name('disable');
+        });
+        
+        // Session management routes
+        Route::prefix('auth/sessions')->name('auth.sessions.')->group(function () {
+            Route::get('/', [AuthAPIController::class, 'getSessions'])->name('list');
+            Route::delete('/{sessionId}', [AuthAPIController::class, 'terminateSession'])->name('terminate');
+            Route::delete('/', [AuthAPIController::class, 'terminateOtherSessions'])->name('terminate-others');
+        });
+        
+        // Security routes
+        Route::prefix('auth/security')->name('auth.security.')->group(function () {
+            Route::get('/activity', [AuthAPIController::class, 'getSecurityActivity'])->name('activity');
+            Route::get('/lockout-status', [AuthAPIController::class, 'getLockoutStatus'])->name('lockout-status');
+        });
         Route::name('core-api.')
             ->prefix('core')
             ->middleware([
