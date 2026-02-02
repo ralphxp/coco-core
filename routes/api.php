@@ -38,6 +38,9 @@ Route::prefix('')->group(function () {
             'version' => '1.0.0'
         ]);
     });
+
+    // Check app URL availability (for organization creation)
+    Route::post('/organizations/check-app-url', [\Codizium\CocoCore\Controllers\API\OrganizationAPIController::class, 'checkAppUrlAvailability']);
 });
 
 // Protected routes

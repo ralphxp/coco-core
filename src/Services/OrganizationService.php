@@ -2,25 +2,32 @@
 
 namespace Codizium\CocoCore\Services;
 
+use App\Mail\OrganizationCreated;
 use Codizium\CocoCore\Models\Organization;
 use Codizium\CocoCore\Resources\OrganizationResource;
 use Codizium\Finance\Services\CpanelDatabaseService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class OrganizationService
 {
     protected UserService $userService;
     protected ?CpanelDatabaseService $cpanelDb;
+    protected ?CpanelDomainService $cpanelDomain;
 
     public function __construct(UserService $userService)
     {
         $this->userService = $userService;
 
-        // Initialize cPanel service only in production
+        // Initialize cPanel services only in production
         $this->cpanelDb = config('app.env') == 'production' && class_exists(CpanelDatabaseService::class)
             ? app(CpanelDatabaseService::class)
+            : null;
+
+        $this->cpanelDomain = config('app.env') == 'production'
+            ? app(CpanelDomainService::class)
             : null;
     }
 
@@ -30,27 +37,19 @@ class OrganizationService
         DB::beginTransaction();
         try {
             $data['id'] = Str::uuid();
-            $db = config('database.connections.mysql.database');
+
+            // Determine the website value based on domain type
+            $baseDomain = parse_url(config('app.url'), PHP_URL_HOST);
+            $data['website'] = $data['has_existing_domain'] 
+                ? $data['website']  
+                : ($data['app_url'] ? $data['app_url'] . '.' . $baseDomain : null);
 
             $org = Organization::createOrRestore($data);
-            app()->instance(Organization::class, $org);
+            // app()->instance(Organization::class, $org);
 
             $org->setFeatureValue('finance', 'true');
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
             $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
-
-            if ($data['database_connection'] && $data['meta_data'] && $data['meta_data']['database_name']) {
-                $db = config('coco.database_prefix', 'cocoty') .
-                    ($data['meta_data']['database_name'] ?? Str::lower(Str::slug($data['name'], '_')));
-                Log::info("Creating organization", [
-                    'name' => $data['name'],
-                    'database' => $db,
-                    'environment' => app()->environment(),
-                ]);
-                // Create and migrate instance database
-                $this->setupDatabase($db);
-                \CocoCore::seed_roles($org);
-            }
 
             \CocoCore::seed_roles($org);
 
@@ -63,15 +62,151 @@ class OrganizationService
             $user = $this->userService->create($data, true);
             $user?->assignRole('admin');
 
-            // Switch back to central database
-            $this->switchDatabase(env('DB_DATABASE'), 'mysql');
-
             Log::info("Organization created successfully", [
                 'id' => $org->id,
-                'database' => $db,
             ]);
             DB::commit();
             $org->admin = $user;
+            
+            // Send email notifications
+            $this->sendOrganizationCreatedEmails($org, $user);
+            
+            return $org;
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error("Organization creation failed", [
+                'name' => $data['name'] ?? 'unknown',
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
+        }
+    }
+
+    /**
+     * Create organization with admin user (for multi-step form)
+     */
+    public function createWithAdmin(array $data)
+    {
+        $user = null;
+        DB::beginTransaction();
+        try {
+            $data['id'] = Str::uuid();
+
+            // Determine the website value based on domain type
+            $baseDomain = parse_url(config('app.url'), PHP_URL_HOST);
+            $website = $data['has_existing_domain'] 
+                ? $data['website']  
+                : ($data['app_url'] ? $data['app_url'] . '.' . $baseDomain : null);
+
+            // Domain provisioning via cPanel
+            $domainStatus = 'pending';
+            if ($website && $this->cpanelDomain) {
+                Log::info('Starting domain provisioning', [
+                    'website' => $website,
+                    'has_existing_domain' => $data['has_existing_domain'] ?? false,
+                ]);
+
+                try {
+                    if ($data['has_existing_domain'] ?? false) {
+                        // Add domain alias/pointer
+                        $aliasResult = $this->cpanelDomain->addDomainAlias($website);
+                        if (!$aliasResult['success']) {
+                            Log::warning('Failed to add domain alias, continuing anyway', [
+                                'domain' => $website,
+                                'error' => $aliasResult['error'],
+                            ]);
+                        }
+                    } else {
+                        // Create subdomain
+                        $subdomainResult = $this->cpanelDomain->createSubdomain($data['app_url'], $baseDomain);
+                        if (!$subdomainResult['success']) {
+                            Log::warning('Failed to create subdomain, continuing anyway', [
+                                'subdomain' => $data['app_url'] . '.' . $baseDomain,
+                                'error' => $subdomainResult['error'],
+                            ]);
+                        }
+                    }
+
+                    // Provision SSL
+                    $sslResult = $this->cpanelDomain->provisionSsl($website);
+                    if ($sslResult['success']) {
+                        $domainStatus = 'provisioned';
+                        Log::info('SSL provisioned successfully', ['domain' => $website]);
+                    } else {
+                        $domainStatus = 'ssl_pending';
+                        Log::warning('SSL provisioning failed, will retry later', [
+                            'domain' => $website,
+                            'error' => $sslResult['error'],
+                        ]);
+                    }
+                } catch (\Exception $e) {
+                    $domainStatus = 'failed';
+                    Log::error('Domain provisioning exception', [
+                        'website' => $website,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            } elseif (!$website) {
+                $domainStatus = 'none';
+            }
+
+            // Prepare organization data
+            $orgData = [
+                'id' => $data['id'],
+                'name' => $data['name'],
+                'type' => $data['type'] ?? null,
+                'industry' => $data['industry'] ?? null,
+                'phone' => $data['phone'],
+                'email' => $data['email'],
+                'address' => $data['address'] ?? null,
+                'city' => $data['city'] ?? null,
+                'state' => $data['state'] ?? null,
+                'zip' => $data['zip'] ?? null,
+                'country' => $data['country'] ?? null,
+                'website' => $website,
+                'description' => $data['description'] ?? null,
+                'domain_status' => $domainStatus,
+                'meta_info' => [
+                    'industry' => $data['industry'] ?? null,
+                    'has_existing_domain' => $data['has_existing_domain'] ?? false,
+                    'app_url' => $data['app_url'] ?? null,
+                ],
+            ];
+
+            $org = Organization::createOrRestore($orgData);
+            app()->instance(Organization::class, $org);
+
+            $org->setFeatureValue('finance', 'true');
+            $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
+            $org->addArtifact(['name' => 'site_description', 'value' => $data['description'] ?? "This is the site of " . $org->name]);
+
+            \CocoCore::seed_roles($org);
+
+            // Create admin user
+            $userData = [
+                'organization_id' => $org->id,
+                'email' => $data['admin_email'],
+                'password' => $data['admin_password'],
+                'first_name' => $data['admin_first_name'],
+                'last_name' => $data['admin_last_name'] ?? '',
+                'username' => $data['admin_username'] ?? null,
+                'phone' => $data['admin_phone'] ?? null,
+                'meta_info' => [],
+            ];
+
+            $user = $this->userService->create($userData, true);
+            $user?->assignRole('admin');
+
+            Log::info("Organization created successfully with admin", [
+                'id' => $org->id,
+                'admin_id' => $user?->id,
+            ]);
+            DB::commit();
+            $org->admin = $user;
+            
+            // Send email notifications
+            $this->sendOrganizationCreatedEmails($org, $user);
+            
             return $org;
         } catch (\Exception $e) {
             DB::rollBack();
@@ -306,6 +441,66 @@ class OrganizationService
                 'error' => $e->getMessage(),
             ]);
             throw $e;
+        }
+    }
+
+    /**
+     * Send organization creation email notifications
+     */
+    protected function sendOrganizationCreatedEmails(Organization $org, ?object $user): void
+    {
+        try {
+            $organizationData = [
+                'id' => $org->id,
+                'name' => $org->name,
+                'email' => $org->email,
+                'phone' => $org->phone,
+                'website' => $org->website,
+                'type' => $org->type,
+                'industry' => $org->industry,
+            ];
+
+            $adminData = [
+                'email' => $user?->email,
+                'first_name' => $user?->first_name,
+                'last_name' => $user?->last_name,
+            ];
+
+            $appUrl = config('app.url');
+
+            // Send to organization contact email
+            if ($org->email) {
+                Log::info('Sending organization creation email', [
+                    'organization_id' => $org->id,
+                    'to' => $org->email,
+                ]);
+
+                Mail::to($org->email)
+                    ->queue(new OrganizationCreated($organizationData, $adminData, $appUrl))
+                    ->onQueue('emails');
+            }
+
+            // Send to admin user email (if different from org email)
+            if ($user?->email && $user->email !== $org->email) {
+                Log::info('Sending admin user organization creation email', [
+                    'organization_id' => $org->id,
+                    'to' => $user->email,
+                ]);
+
+                Mail::to($user->email)
+                    ->queue(new OrganizationCreated($organizationData, $adminData, $appUrl))
+                    ->onQueue('emails');
+            }
+
+            Log::info('Organization creation emails queued successfully', [
+                'organization_id' => $org->id,
+            ]);
+        } catch (\Exception $e) {
+            // Log error but don't fail organization creation
+            Log::error('Failed to send organization creation emails', [
+                'organization_id' => $org->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

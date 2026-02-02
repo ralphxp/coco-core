@@ -165,4 +165,37 @@ class OrganizationAPIController extends BaseController
             return $this->response->notFound('Organization not found');
         }
     }
+
+    /**
+     * Check if app_url is available
+     */
+    public function checkAppUrlAvailability(Request $request): JsonResponse
+    {
+        try {
+            $request->validate([
+                'app_url' => 'required|string|max:50|regex:/^[a-z][a-z0-9-]*$/',
+            ]);
+
+            $appUrl = $request->app_url;
+
+            // Check if app_url already exists in meta_info
+            $exists = \Codizium\CocoCore\Models\Organization::where('meta_info->app_url', $appUrl)
+                ->orWhere('website', 'like', '%' . $appUrl . '%')
+                ->exists();
+
+            return $this->response->success([
+                'available' => !$exists,
+                'app_url' => $appUrl,
+                'full_domain' => $appUrl . '.' . parse_url(config('app.url'), PHP_URL_HOST),
+            ], $exists ? 'This app URL is already taken' : 'This app URL is available');
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to check app URL availability: ' . $e->getMessage(),
+                500,
+                'APP_URL_CHECK_ERROR',
+                [],
+                $e
+            );
+        }
+    }
 }

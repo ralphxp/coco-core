@@ -2,7 +2,16 @@
 
 use Codizium\CocoCore\CocoCore;
 use Codizium\CocoCore\Controllers\Web\MemberWebController;
+use Codizium\CocoCore\Controllers\Web\OrganizationCreationController;
 use Illuminate\Support\Facades\Route;
+
+// Organization Creation Routes (public)
+Route::name('core.')
+    ->prefix('core')
+    ->group(function () {
+        Route::get('/create', [OrganizationCreationController::class, 'index'])->name('create-organization');
+        Route::post('/create', [OrganizationCreationController::class, 'store'])->name('store-organization');
+    });
 
 // \CocoCore::seed_roles();
 Route::middleware(['auth', 'throttle:codizium_core'])
