@@ -160,13 +160,13 @@ class OrganizationService
                         }
                     } else {
                         // Create subdomain
-                        $subdomainResult = $this->cpanelDomain->createSubdomain($data['basicInfo']['app_url'], $baseDomain);
-                        if (!$subdomainResult['success']) {
-                            Log::warning('Failed to create subdomain, continuing anyway', [
-                                'subdomain' => $data['basicInfo']['app_url'] . '.' . $baseDomain,
-                                'error' => $subdomainResult['error'],
-                            ]);
-                        }
+                        // $subdomainResult = $this->cpanelDomain->createSubdomain($data['basicInfo']['app_url'], $baseDomain);
+                        // if (!$subdomainResult['success']) {
+                        //     Log::warning('Failed to create subdomain, continuing anyway', [
+                        //         'subdomain' => $data['basicInfo']['app_url'] . '.' . $baseDomain,
+                        //         'error' => $subdomainResult['error'],
+                        //     ]);
+                        // }
                     }
 
                     // Provision SSL
