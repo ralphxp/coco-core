@@ -171,21 +171,22 @@ class MemberWebController extends BaseController
                 ]
             ]);
 
-            if (!($acc && $acc['status'])) {
+            if (!($acc && $acc->status)) {
                 Log::info('Paystack Virtual account failed', ['data' => $acc]);
                 return $this->response->error("Failed to approve membership");
             }
-            $data["account_number"] = $acc['data']['account_number'];
-                $data['currency'] = $acc['data']['currency'];
+            $data["account_number"] = $acc->data->account_number;
+                $data['currency'] = $acc->data->currency;
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $data['is_dedicated'] = true;
                 $data['host'] = 'paystack';
+                $data['bank_name']= $acc->data->bank;
                 $data['metadata'] = [
-                    'bank' => $acc['data']['bank'],
-                    'account_name' => $acc['data']['account_name'],
-                    'id' => $acc['data']['id'],
-                    "currency" => $acc['data']['currency']
+                    'bank' => $acc->data->bank,
+                    'account_name' => $acc->data->account_name,
+                    'id' => $acc->data->id,
+                    "currency" => $acc->data->currency
                 ];
                 $account = $this->accountService->create_account($data);
 
