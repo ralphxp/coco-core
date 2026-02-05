@@ -271,39 +271,38 @@ class PaystackManager
     public function createOrUpdateCustomer(array $data)
     {
         $check = $this->fetchCustomer($data['email']);
-        if($check->status && $check->data->email === $data['email'])
-            {
-                \Log::info("verificatio info", ['data' => $data, 'check' => $check]);
-                return $this->updateCustomer($check->$data->customer_code, $data);
-            }
-        $url = $this->baseUrl ."customer";
+        if ($check->status && $check->data->email === $data['email']) {
+            \Log::info("verificatio info", ['data' => $data, 'Paystack respone' => $check]);
+            return $this->updateCustomer($check->data->customer_code, $data);
+        }
+        $url = $this->baseUrl . "customer";
         $data = http_build_query($data);
-        $res = $this->curl->request($url,"POST",$data);
+        $res = $this->curl->request($url, "POST", $data);
 
         return json_decode($res, false);
     }
 
     public function createCustomer(array $data)
     {
-        $url = $this->baseUrl ."customer";
+        $url = $this->baseUrl . "customer";
         $data = http_build_query($data);
-        $res = $this->curl->request($url,"POST",$data);
+        $res = $this->curl->request($url, "POST", $data);
 
         return json_decode($res, false);
     }
 
     public function updateCustomer(string $code, array $data)
     {
-        $url = $this->baseUrl ."customer/{$code}";
+        $url = $this->baseUrl . "customer/{$code}";
         $data = http_build_query($data);
-        $res = $this->curl->request($url,"PUT", $data);
+        $res = $this->curl->request($url, "PUT", $data);
         return json_decode($res, true);
     }
 
     public function fetchCustomer(string $identifier)
     {
-        $url = $this->baseUrl ."customer/{$identifier}";
-        $res = $this->curl->request($url,"GET");
+        $url = $this->baseUrl . "customer/{$identifier}";
+        $res = $this->curl->request($url, "GET");
 
         return json_decode($res, false);
     }
