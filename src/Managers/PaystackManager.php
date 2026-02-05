@@ -62,6 +62,11 @@ class PaystackManager
 
                 // Check if the response indicates success
                 if ($response && isset($response->status) && $response->status === true) {
+                    \Log::info('Paystack verification successful', [
+                        'reference' => $reference,
+                        'response' => $response,
+                        'attempt' => $attempts + 1
+                    ]);
                     return $response;
                 }
 
@@ -140,6 +145,13 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
 
+        return json_decode($res, false);
+    }
+
+    public function balance()
+    {
+        $url = $this->baseUrl .'balance';
+        $res = $this->curl->request($url,'GET');
         return json_decode($res, false);
     }
 

@@ -451,7 +451,7 @@ class AuthAPIController extends BaseController
             return $this->response->success([
                 'user' => (new UserResource($user))->toArray($request),
                 'token' => $token,
-                'expires_at' => now()->addMinutes(20)->toISOString(),
+                'expires_at' => now()->addMinutes(60)->toISOString(),
             ], 'Login successful');
         } catch (\Exception $e) {
             return $this->response->error(
@@ -532,7 +532,7 @@ class AuthAPIController extends BaseController
             Log::info('User token =' . $token);
             return $this->response->success([
                 'token' => $token,
-                'expires_at' => now()->addMinutes(20)->toISOString(),
+                'expires_at' => now()->addMinutes(60)->toISOString(),
             ], 'Token refreshed successfully');
         } catch (\Exception $e) {
             return $this->response->error(

@@ -26,8 +26,7 @@ class OrganizationMiddleware
         $uri = $request->getRequestUri();
 
         if ((
-            $schemeHost == config('app.url') ||
-            $host == parse_url(config('app.url'), PHP_URL_HOST) ||
+           
             $host == 'localhost')) {
             \Log::info('Development environment detected, skipping organization resolution.');
             // dd('dev');
@@ -107,7 +106,7 @@ class OrganizationMiddleware
             }
         }
 
-        $request->merge(['organization' => $organization]);
+        // $request->merge(['organization' => $organization]);
         Config::set('app.name', $organization->name);
         app()->instance(Organization::class, $organization);
         config(['tenancy.organization' => $organization]);
