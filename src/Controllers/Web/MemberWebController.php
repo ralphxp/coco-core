@@ -180,6 +180,7 @@ class MemberWebController extends BaseController
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
                 $data['is_dedicated'] = true;
+                $data['is_default'] = false;
                 $data['host'] = 'paystack';
                 $data['bank_name']= $acc->data->bank->name;
                 $data['metadata'] = [
