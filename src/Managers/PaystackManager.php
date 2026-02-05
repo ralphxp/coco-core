@@ -279,7 +279,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, "POST", $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function createCustomer(array $data)
@@ -288,7 +288,7 @@ class PaystackManager
         $data = http_build_query($data);
         $res = $this->curl->request($url, "POST", $data);
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function updateCustomer(string $code, array $data)
@@ -296,7 +296,7 @@ class PaystackManager
         $url = $this->baseUrl . "customer/{$code}";
         $data = http_build_query($data);
         $res = $this->curl->request($url, "PUT", $data);
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function fetchCustomer(string $identifier)
@@ -304,7 +304,7 @@ class PaystackManager
         $url = $this->baseUrl . "customer/{$identifier}";
         $res = $this->curl->request($url, "GET");
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function createDedicatedAccount(array $data)
@@ -315,7 +315,7 @@ class PaystackManager
 
 
 
-        return json_decode($res, true);
+        return json_decode($res, false);
     }
 
     public function assignDedicatedAccount(array $data)
