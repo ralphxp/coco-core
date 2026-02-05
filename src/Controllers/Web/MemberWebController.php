@@ -170,8 +170,11 @@ class MemberWebController extends BaseController
                 ]
             ]);
 
-            if ($acc && $acc['status']) {
-                $data["account_number"] = $acc['data']['account_number'];
+            if (!($acc && $acc['status'])) {
+                Log::info('Paystack Virtual account failed', ['data' => $acc]);
+                return $this->response->error("Failed to approve membership");
+            }
+            $data["account_number"] = $acc['data']['account_number'];
                 $data['currency'] = $acc['data']['currency'];
                 $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
                 $data["account_type"] = "saving";
@@ -184,10 +187,6 @@ class MemberWebController extends BaseController
                     "currency" => $acc['data']['currency']
                 ];
                 $account = $this->accountService->create_account($data);
-            } else{
-                Log::info('Paystack Virtual account failed', ['data' => $acc]);
-                return $this->response->error("Failed to approve membership");
-            }
 
             // $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata']));
 
