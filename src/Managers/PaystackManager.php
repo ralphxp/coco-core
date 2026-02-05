@@ -294,6 +294,7 @@ class PaystackManager
     public function updateCustomer(string $code, array $data)
     {
         $url = $this->baseUrl ."customer/{$code}";
+        $data = http_build_query($data);
         $res = $this->curl->request($url,"PUT", $data);
         return json_decode($res, true);
     }
