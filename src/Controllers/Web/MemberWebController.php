@@ -15,6 +15,7 @@ use Codizium\Finance\Services\AccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
+use Log;
 
 class MemberWebController extends BaseController
 {
@@ -171,11 +172,9 @@ class MemberWebController extends BaseController
                     "currency" => $acc['data']['currency']
                 ];
                 $account = $this->accountService->create_account($data);
-            } else {
-                $data['currency'] = "NGN";
-                $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
-                $data["account_type"] = "saving";
-                $account = $this->accountService->create_account($data);
+            } else{
+                Log::info('Paystack Virtual account failed', ['data' => $acc]);
+                return $this->response->error("Failed to approve membership");
             }
 
             // $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata']));

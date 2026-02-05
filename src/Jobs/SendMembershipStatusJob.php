@@ -61,9 +61,9 @@ class SendMembershipStatusJob implements ShouldQueue
             $message
         );
 
-        $email = app()->environment('production') ? $user->email : 'raphapanchi@gmail.com';
+        $email = $user->email;
 
-        Mail::to($email)->queue($mailable);
+        Mail::to($email)->send($mailable);
     }
 
     /**

@@ -123,10 +123,7 @@
             
             <p>If you have any questions about your membership status, please contact {{ $organizationName }} directly.</p>
         </div>
-        <div class="footer">
-            <p>{{ config('app.name') }}</p>
-            <p>This is an automated message. Please do not reply directly to this email.</p>
-        </div>
+        
     </div>
 </body>
 </html>
