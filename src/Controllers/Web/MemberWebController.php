@@ -151,11 +151,23 @@ class MemberWebController extends BaseController
                 $data['user_id'] = $user->id;
                 $user->assignRole('member');
             }
-
+            $customer = $this->paystackService->createOrUpdateCustomer($data);
+            if(!$customer->status){
+                Log::error(
+                    "Customer creation failed",
+                    ['data' => $customer]
+                );
+                return $this->response->error("error processing membership");
+            }
             $acc =  $this->paystackService->createDedicatedAccount([
-                "customer" => $data['user_id'],
+                "customer" => $customer->data->customer_code,
                 "preferred_bank" => "wema-bank",
-                ...$data
+                "first_name" => $newMember->first_name,
+                "last_name" => $newMember->last_name,
+                "metadata" => [
+                    'organization_id' => $org->id,
+                    'organization_name' => $org->name
+                ]
             ]);
 
             if ($acc && $acc['status']) {

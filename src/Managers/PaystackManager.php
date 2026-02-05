@@ -268,11 +268,46 @@ class PaystackManager
         $url = $this->baseUrl . "bank/resolve_bvn";
     }
 
+    public function createOrUpdateCustomer(array $data)
+    {
+        $check = $this->fetchCustomer($data['email']);
+        if($check->status && $check->data->email === $data['email'])
+            {
+                return $this->updateCustomer($check->$data->customer_code, $data);
+            }
+        $url = $this->baseUrl ."customer";
+        $data = http_build_query($data);
+        $res = $this->curl->request($url,"POST",$data);
+
+        return json_decode($res, false);
+    }
+
+    public function createCustomer(array $data)
+    {
+        $url = $this->baseUrl ."customer";
+        $data = http_build_query($data);
+        $res = $this->curl->request($url,"POST",$data);
+
+        return json_decode($res, false);
+    }
+
+    public function updateCustomer(string $code, array $data)
+    {
+        $url = $this->baseUrl ."customer/{$code}";
+        $res = $this->curl->request($url,"PUT", $data);
+        return json_decode($res, true);
+    }
+
+    public function fetchCustomer(string $identifier)
+    {
+        $url = $this->baseUrl ."customer/{$identifier}";
+        $res = $this->curl->request($url,"GET");
+
+        return json_decode($res, false);
+    }
+
     public function createDedicatedAccount(array $data)
     {
-
-
-
         $url = $this->baseUrl . "dedicated_account";
         $data = http_build_query($data);
         $res = $this->curl->request($url, 'POST', $data);
