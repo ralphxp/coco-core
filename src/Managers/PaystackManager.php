@@ -38,7 +38,7 @@ class PaystackManager
         try {
             $url = $this->baseUrl . "transaction/initialize";
             if (Route::has('fin-api.payment.callback'))
-                $data['callback_url'] =  route('fin-api.payment.callback');
+                $data['callback_url'] = route('fin-api.payment.callback');
 
             $data = http_build_query($data);
             $res = $this->curl->request($url, 'POST', $data);
@@ -150,8 +150,8 @@ class PaystackManager
 
     public function balance()
     {
-        $url = $this->baseUrl .'balance';
-        $res = $this->curl->request($url,'GET');
+        $url = $this->baseUrl . 'balance';
+        $res = $this->curl->request($url, 'GET');
         return json_decode($res, false);
     }
 
@@ -251,7 +251,9 @@ class PaystackManager
     {
         // Code to create a new Paystack payment
     }
-    public function generateVirtualAccount(array $data) {}
+    public function generateVirtualAccount(array $data)
+    {
+    }
 
     public function verifyAccount(array $data)
     {
@@ -270,50 +272,11 @@ class PaystackManager
     {
 
 
-        if (app()->environment(['local', 'development'])) {
-            $res = [
-                "status" => false,
-                "message" => "NUBAN successfully created",
-                "data" => [
-                    "bank" => [
-                        "name" => "Wema Bank",
-                        "id" => 20,
-                        "slug" => "wema-bank"
-                    ],
-                    "account_name" => $data['first_name'] . ' ' . $data['last_name'],
-                    "account_number" => "9930000737",
-                    "assigned" => false,
-                    "currency" => "NGN",
-                    "metadata" => null,
-                    "active" => false,
-                    "id" => 253,
-                    "created_at" => "2019-12-12T12:39:04.000Z",
-                    "updated_at" => "2020-01-06T15:51:24.000Z",
-                    "assignment" => [
-                        "integration" => 100043,
-                        "assignee_id" => 7454289,
-                        "assignee_type" => "Customer",
-                        "expired" => false,
-                        "account_type" => "PAY-WITH-TRANSFER-RECURRING",
-                        "assigned_at" => "2020-01-06T15:51:24.764Z"
-                    ],
-                    "customer" => [
-                        "id" => $data['user_id'],
-                        "first_name" => $data['first_name'],
-                        "last_name" => $data['last_name'],
-                        "email" => $data['email'],
-                        "customer_code" => "CUS_kpb3qj71u1m0rw8",
-                        "phone" => $data['phone_number'],
-                        "risk_action" => "default"
-                    ]
-                ]
-            ];
-            $res = json_encode($res);
-        } else {
-            $url = $this->baseUrl . "dedicated_account";
-            $data = http_build_query($data);
-            $res = $this->curl->request($url, 'POST', $data);
-        }
+
+        $url = $this->baseUrl . "dedicated_account";
+        $data = http_build_query($data);
+        $res = $this->curl->request($url, 'POST', $data);
+
 
 
         return json_decode($res, true);

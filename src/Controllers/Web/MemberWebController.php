@@ -133,7 +133,6 @@ class MemberWebController extends BaseController
         try {
             $newMember = $org->member_requests->findOrFail($id);
             $data = $newMember->toArray();
-            $hasVirtualAccount = $org->hasFeature('virtual_accounts');
 
             if (!$newMember->user_id) {
                 $user = User::create([
@@ -149,7 +148,6 @@ class MemberWebController extends BaseController
             } else {
                 $user = $newMember->user;
                 $data['user_id'] = $user->id;
-                // dd($data);
                 $user->assignRole('member');
             }
 
@@ -209,7 +207,7 @@ class MemberWebController extends BaseController
     public function rejectMembership(Organization $org, Request $request, $id)
     {
         $member_request = $org->member_requests->findOrFail($id);
-        // dd($member_request);
+        
         if ($member_request->status === 'rejected') {
             return $this->approveMembership($org, $request, $id);
         }
@@ -223,6 +221,6 @@ class MemberWebController extends BaseController
             'rejected'
         );
 
-        return back()->with('success', 'Membership request rejected successfully.');
+        return back()->with('success', 'Membership request rejected.');
     }
 }
