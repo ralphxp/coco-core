@@ -273,6 +273,7 @@ class PaystackManager
         $check = $this->fetchCustomer($data['email']);
         if($check->status && $check->data->email === $data['email'])
             {
+                \Log::info("verificatio info", ['data' => $data, 'check' => $check]);
                 return $this->updateCustomer($check->$data->customer_code, $data);
             }
         $url = $this->baseUrl ."customer";
