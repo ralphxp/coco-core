@@ -203,7 +203,7 @@ class AuthAPIController extends BaseController
                 'username' => $validated['username'] ?? null,
                 'email_verified_at' => date_create('now'),
                 'email' => $email,
-                'phone' => $validated['phone'] ?? null,
+                'phone' => $validated['phone'],
                 'password' => Hash::make($validated['password']),
                 'meta_info' => $validated['meta_info'] ?? null,
                 'organization_id' => $validated['organization_id'] ?? null,
@@ -223,7 +223,7 @@ class AuthAPIController extends BaseController
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
                 'email' => $email,
-                'phone_number' => $validated['phone'] ?? null,
+                'phone_number' => $validated['phone'],
                 'status' => 'pending',
             ]);
 

@@ -164,6 +164,7 @@ class MemberWebController extends BaseController
                 "preferred_bank" => "wema-bank",
                 "first_name" => $newMember->first_name,
                 "last_name" => $newMember->last_name,
+                "phone" => $newMember->phone_number,
                 "metadata" => [
                     'organization_id' => $org->id,
                     'organization_name' => $org->name
