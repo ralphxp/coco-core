@@ -85,6 +85,7 @@ Route::middleware(['auth:sanctum'])
     ->group(function () {
         Route::post('auth/logout', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'logout'])->name('api.logout');
         Route::post('auth/refresh', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'refresh'])->name('api.refresh');
+        Route::post('broadcasting/auth', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'broadcastAuth'])->name('api.broadcasting.auth');
         
         // MFA routes
         Route::prefix('auth/mfa')->name('auth.mfa.')->group(function () {

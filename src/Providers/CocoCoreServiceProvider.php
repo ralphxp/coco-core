@@ -51,6 +51,9 @@ class CocoCoreServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../../config/coco.php' => config_path('coco.php'),
         ], 'coco-config');
+        $this->publishes([
+            __DIR__ . '/../../config/reverb.php' => config_path('reverb.php'),
+        ], 'coco-reverb');
 
         RateLimiter::for('codizium_core', function(Request $request){
             return $request->user()?

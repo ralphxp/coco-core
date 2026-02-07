@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -29,6 +30,14 @@ class AuthAPIController extends BaseController
     {
         parent::__construct();
         $this->response = new CoreJsonResponse(null, request());
+    }
+
+    /**
+     * Broadcast authentication endpoint for private/presence channels.
+     */
+    public function broadcastAuth(Request $request)
+    {
+        return Broadcast::auth($request);
     }
 
     /**
