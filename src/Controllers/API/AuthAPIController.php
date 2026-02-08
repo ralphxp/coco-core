@@ -203,7 +203,6 @@ class AuthAPIController extends BaseController
             }
 
             $validated = $request->validated();
-            $validated['phone'] = '08000000001';
 
             // Create user
             $user = User::create([
