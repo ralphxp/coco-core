@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Jobs;
+namespace Codizium\Core\Jobs;
 
-use Codizium\CocoCore\Mail\MembershipStatusMailable;
-use Codizium\CocoCore\Models\User;
+use Codizium\Core\Mail\MembershipStatusMailable;
+use Codizium\Core\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

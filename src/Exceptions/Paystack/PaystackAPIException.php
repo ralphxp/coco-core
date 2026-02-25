@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Exceptions\Paystack;
+namespace Codizium\Core\Exceptions\Paystack;
 
 /**
  * Exception thrown when the Paystack API returns an error.

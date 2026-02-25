@@ -1,10 +1,10 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Models\Plan;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Models\Plan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;

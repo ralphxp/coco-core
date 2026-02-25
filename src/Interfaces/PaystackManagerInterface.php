@@ -1,13 +1,13 @@
 <?php
 
-namespace Codizium\CocoCore\Interfaces;
+namespace Codizium\Core\Interfaces;
 
-use Codizium\CocoCore\Exceptions\Paystack\PaystackAPIException;
-use Codizium\CocoCore\Exceptions\Paystack\PaymentException;
-use Codizium\CocoCore\Exceptions\Paystack\TransferException;
-use Codizium\CocoCore\Exceptions\Paystack\RefundException;
-use Codizium\CocoCore\Exceptions\Paystack\SubscriptionException;
-use Codizium\CocoCore\Exceptions\Paystack\DedicatedAccountException;
+use Codizium\Core\Exceptions\Paystack\PaystackAPIException;
+use Codizium\Core\Exceptions\Paystack\PaymentException;
+use Codizium\Core\Exceptions\Paystack\TransferException;
+use Codizium\Core\Exceptions\Paystack\RefundException;
+use Codizium\Core\Exceptions\Paystack\SubscriptionException;
+use Codizium\Core\Exceptions\Paystack\DedicatedAccountException;
 use Illuminate\Http\Request;
 
 /**

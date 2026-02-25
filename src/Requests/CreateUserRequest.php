@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Requests;
+namespace Codizium\Core\Requests;
 
-use App\Models\User;
+use Codizium\Core\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules;
 

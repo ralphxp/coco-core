@@ -1,14 +1,14 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
-use Codizium\CocoCore\Exceptions\Paystack\PaystackAPIException;
-use Codizium\CocoCore\Exceptions\Paystack\PaymentException;
-use Codizium\CocoCore\Exceptions\Paystack\TransferException;
-use Codizium\CocoCore\Exceptions\Paystack\RefundException;
-use Codizium\CocoCore\Exceptions\Paystack\SubscriptionException;
-use Codizium\CocoCore\Exceptions\Paystack\DedicatedAccountException;
-use Codizium\CocoCore\Interfaces\PaystackManagerInterface;
+use Codizium\Core\Exceptions\Paystack\PaystackAPIException;
+use Codizium\Core\Exceptions\Paystack\PaymentException;
+use Codizium\Core\Exceptions\Paystack\TransferException;
+use Codizium\Core\Exceptions\Paystack\RefundException;
+use Codizium\Core\Exceptions\Paystack\SubscriptionException;
+use Codizium\Core\Exceptions\Paystack\DedicatedAccountException;
+use Codizium\Core\Interfaces\PaystackManagerInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -20,8 +20,8 @@ use Illuminate\Support\Str;
  * This service class provides a complete wrapper for all Paystack API operations
  * including payments, transfers, dedicated accounts, subscriptions, and more.
  * 
- * @package Codizium\CocoCore\Services
- * @author CocoCore Development Team
+ * @package Codizium\Core\Services
+ * @author Core Development Team
  * @version 1.0.0
  * @license MIT
  */

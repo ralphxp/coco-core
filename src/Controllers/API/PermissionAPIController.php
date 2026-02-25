@@ -1,10 +1,10 @@
 <?php 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Models\Organization;
 use Illuminate\Http\Request;
-use Codizium\CocoCore\Models\Permission;
+use Codizium\Core\Models\Permission;
 
 class PermissionAPIController extends BaseController
 {

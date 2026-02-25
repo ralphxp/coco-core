@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers;
+namespace Codizium\Core\Controllers;
 
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Models\Organization;
 use Codizium\Finance\Models\Account;
 use Codizium\Finance\Models\Deposit;
 use Codizium\Finance\Models\Transaction;

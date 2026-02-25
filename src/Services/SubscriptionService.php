@@ -1,12 +1,12 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Models\Plan;
-use Codizium\CocoCore\Models\Subscription;
-use Codizium\CocoCore\Models\SubscriptionHistory;
-use Codizium\CocoCore\Models\SubscriptionPayment;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Models\Plan;
+use Codizium\Core\Models\Subscription;
+use Codizium\Core\Models\SubscriptionHistory;
+use Codizium\Core\Models\SubscriptionPayment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 

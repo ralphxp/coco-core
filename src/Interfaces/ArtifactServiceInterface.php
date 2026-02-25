@@ -1,15 +1,15 @@
 <?php
 
-namespace Codizium\CocoCore\Interfaces;
+namespace Codizium\Core\Interfaces;
 
-use Codizium\CocoCore\Models\Artifiact;
+use Codizium\Core\Models\Artifiact;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 
 /**
  * Artifact Service Interface for dependency injection
  * 
- * Defines the contract for artifact-related operations in the coco-core module.
+ * Defines the contract for artifact-related operations in the codizium-core module.
  * Provides methods for artifact management, file operations, and metadata handling.
  */
 interface ArtifactServiceInterface

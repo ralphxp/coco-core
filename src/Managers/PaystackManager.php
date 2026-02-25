@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Managers;
+namespace Codizium\Core\Managers;
 
 use Illuminate\Support\Facades\Route;
 
@@ -11,7 +11,7 @@ class PaystackManager
     protected $baseUrl = 'https://api.paystack.co/';
     public function __construct()
     {
-        $this->curl = new \Codizium\CocoCore\Helpers\CurlHelper();
+        $this->curl = new \Codizium\Core\Helpers\CurlHelper();
         // $this->curl->setHeader('Content-Type', 'application/json');
         $this->curl->setHeader('accept', 'application/json');
         $this->curl->setHeader('Authorization', 'Bearer ' . env('PAYSTACK_SECRET_KEY', 'sk_test_xxxxxxxxxxxxxxxxxxxxx'));

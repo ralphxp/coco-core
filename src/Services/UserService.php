@@ -1,5 +1,5 @@
 <?php
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 use App\Models\User;
 
 class UserService

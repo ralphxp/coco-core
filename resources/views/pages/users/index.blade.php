@@ -1,4 +1,8 @@
-<x-app-layout :contentClass="'content-two'">
+@extends('layouts.app')
+
+@section('title', 'Users | '.config('app.name'))
+
+@section('content')
 
     <!-- Page Header -->
     <div class="d-flex d-block align-items-center justify-content-between flex-wrap gap-3 mb-3">
@@ -211,6 +215,5 @@
 
     </div>
 
-    @include('coco-core::pages.users.partials.modals')
-
-</x-app-layout>
+    @include('codizium-core::pages.users.partials.modals')
+@endsection

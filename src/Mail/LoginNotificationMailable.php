@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Mail;
+namespace Codizium\Core\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -30,7 +30,7 @@ class LoginNotificationMailable extends Mailable
     public function build(): self
     {
         return $this->subject('New Login Detected - ' . config('app.name'))
-            ->view('coco-core::emails.login-notification')
+            ->view('codizium-core::emails.login-notification')
             ->with([
                 'deviceInfo' => $this->deviceInfo,
                 'loginTime' => $this->loginTime,

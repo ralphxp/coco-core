@@ -7,7 +7,7 @@
  * Paystack payment service integration. Update these values with
  * your actual Paystack credentials.
  * 
- * @package Codizium\CocoCore\Config
+ * @package Codizium\Core\Config
  * @version 1.0.0
  */
 

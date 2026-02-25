@@ -1,6 +1,6 @@
 <?php
 
-use Codizium\CocoCore\CocoCore;
+use Codizium\Core\Core;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\{DB, Log, Storage};
 
@@ -8,11 +8,11 @@ if (!function_exists("coco")) {
 
     /**
      * Summary of coco
-     * @return CocoCore
+     * @return Core
      */
     function coco()
     {
-        return new CocoCore;
+        return new Core;
     }
 }
 
@@ -221,7 +221,9 @@ if (!function_exists('to_base64')) {
 if (!function_exists('hasFeature')) {
     function hasFeature($model, $feature)
     {
-        return $model->hasFeature($feature);
+        return is_object($model) && method_exists($model, 'hasFeature')
+            ? (bool) $model->hasFeature((string) $feature)
+            : false;
     }
 }
 

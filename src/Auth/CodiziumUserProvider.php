@@ -1,5 +1,5 @@
 <?php
-namespace Codizium\CocoCore\Auth;
+namespace Codizium\Core\Auth;
 
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Support\Str;

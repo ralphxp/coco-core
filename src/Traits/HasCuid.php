@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Traits;
+namespace Codizium\Core\Traits;
 
 use Illuminate\Database\Eloquent\Concerns\HasUniqueStringIds;
 use Illuminate\Support\Str;

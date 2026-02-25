@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\Settings;
+namespace Codizium\Core\Controllers\Settings;
 
 use App\Models\User;
 use Illimi\AcademicManager\Models\Profile;
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Interfaces\ResourceController;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Interfaces\ResourceController;
 use Illuminate\Http\Request;
 
 class GeneralSettingsController extends BaseController

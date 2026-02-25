@@ -1,5 +1,5 @@
 <?php
-namespace Codizium\CocoCore\Enums;
+namespace Codizium\Core\Enums;
 
 
 enum ResponseStatus: int

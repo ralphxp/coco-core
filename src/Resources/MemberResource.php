@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Resources;
+namespace Codizium\Core\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;

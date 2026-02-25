@@ -1,17 +1,29 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Requests\LoginRequest;
-use Codizium\CocoCore\Models\User;
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Requests\CreateUserRequest;
-use Codizium\CocoCore\Jobs\SendOtpJob;
-use Codizium\CocoCore\Jobs\SendLoginNotificationJob;
-use Codizium\CocoCore\Models\MemberRequest;
-use Codizium\CocoCore\Models\PasswordResetPin;
-use Codizium\CocoCore\Resources\UserResource;
+use Codizium\Core\Events\AuthActivityChanged;
+use Codizium\Core\Events\CoreEntityChanged;
+use Codizium\Core\Interfaces\AuthServiceInterface;
+use Codizium\Core\Requests\LoginRequest;
+use Codizium\Core\Requests\DisableMfaRequest;
+use Codizium\Core\Requests\InitiateRegistrationRequest;
+use Codizium\Core\Requests\ResetPasswordRequest;
+use Codizium\Core\Requests\SendOtpRequest;
+use Codizium\Core\Requests\SendPasswordResetPinRequest;
+use Codizium\Core\Requests\SetupMfaRequest;
+use Codizium\Core\Requests\VerifyMfaSetupRequest;
+use Codizium\Core\Requests\VerifyOtpRequest;
+use Codizium\Core\Requests\VerifyPasswordResetPinRequest;
+use Codizium\Core\Requests\VerifyRegistrationOtpRequest;
+use Codizium\Core\Models\User;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Requests\CreateUserRequest;
+use Codizium\Core\Jobs\SendOtpJob;
+use Codizium\Core\Jobs\SendLoginNotificationJob;
+use Codizium\Core\Models\MemberRequest;
+use Codizium\Core\Resources\UserResource;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -20,16 +32,33 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthAPIController extends BaseController
 {
+    protected AuthServiceInterface $authService;
     protected CoreJsonResponse $response;
 
-    public function __construct()
+    public function __construct(AuthServiceInterface $authService)
     {
         parent::__construct();
+        $this->authService = $authService;
         $this->response = new CoreJsonResponse(null, request());
+    }
+
+    /**
+     * Backward-compatible direct registration endpoint.
+     * This keeps /auth/register route in sync with the OTP registration flow.
+     */
+    public function register(CreateUserRequest $request): JsonResponse
+    {
+        $email = strtolower($request->email);
+
+        // Mark email as verified for this short session to reuse completeRegistration logic.
+        Cache::put('reg_verified:' . $email, true, now()->addMinutes($this->registrationTokenTtlMinutes()));
+
+        return $this->completeRegistration($request);
     }
 
     /**
@@ -43,13 +72,9 @@ class AuthAPIController extends BaseController
     /**
      * Initiate registration - send OTP to email
      */
-    public function initiateRegistration(Request $request): JsonResponse
+    public function initiateRegistration(InitiateRegistrationRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'email' => 'required|email|unique:'.User::class.',email',
-            ]);
-
             $email = strtolower($request->email);
 
             // Check if email already exists
@@ -61,10 +86,9 @@ class AuthAPIController extends BaseController
                 );
             }
 
-            $key = 'reg_otp_attempts:' . $request->ip();
+            $key = $this->rateLimitKey('reg_otp_attempts', $request, $email);
             
-            // Rate limiting for OTP requests (max 3 per hour)
-            if (RateLimiter::tooManyAttempts($key, 3)) {
+            if (RateLimiter::tooManyAttempts($key, $this->otpMaxAttempts())) {
                 return $this->response->error(
                     'Too many OTP requests. Please try again later.',
                     429,
@@ -77,10 +101,10 @@ class AuthAPIController extends BaseController
             $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
             
             // Store OTP in cache for 10 minutes (registration OTP)
-            Cache::put('reg_otp:' . $email, $otp, now()->addMinutes(10));
+            Cache::put('reg_otp:' . $email, $otp, now()->addMinutes($this->otpTtlMinutes()));
             
             // Increment rate limiter
-            RateLimiter::hit($key, 3600);
+            RateLimiter::hit($key, $this->rateLimitDecaySeconds());
 
             // Dispatch OTP email job
             SendOtpJob::dispatch(
@@ -93,7 +117,7 @@ class AuthAPIController extends BaseController
 
             return $this->response->success([
                 'email' => $email,
-                'expires_in' => 600, // 10 minutes in seconds
+                'expires_in' => $this->otpTtlMinutes() * 60,
             ], 'OTP sent successfully. Please check your email.');
         } catch (ValidationException $e) {
             return $this->response->error(
@@ -115,14 +139,9 @@ class AuthAPIController extends BaseController
     /**
      * Verify OTP for registration
      */
-    public function verifyRegistrationOtp(Request $request): JsonResponse
+    public function verifyRegistrationOtp(VerifyRegistrationOtpRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'email' => 'required|email',
-                'otp' => 'required|string|size:6',
-            ]);
-
             $email = strtolower($request->email);
             $otp = $request->otp;
 
@@ -149,14 +168,14 @@ class AuthAPIController extends BaseController
             Cache::forget('reg_otp:' . $email);
 
             // Generate a temporary token for completing registration (valid for 15 minutes)
-            $registrationToken = Cache::put('reg_verified:' . $email, true, now()->addMinutes(15));
+            $registrationToken = $this->createTemporaryToken('registration_verified', $email, $this->registrationTokenTtlMinutes());
 
             Log::info('Registration OTP verified', ['email' => $email]);
 
             return $this->response->success([
                 'verified' => true,
                 'registration_token' => $registrationToken,
-                'expires_at' => now()->addMinutes(15)->toISOString(),
+                'expires_at' => now()->addMinutes($this->registrationTokenTtlMinutes())->toISOString(),
             ], 'OTP verified successfully. Please complete your registration.');
         } catch (ValidationException $e) {
             return $this->response->error(
@@ -182,9 +201,22 @@ class AuthAPIController extends BaseController
     {
         try {
             $email = strtolower($request->email);
+            $providedRegistrationToken = $request->input('registration_token');
 
             // Verify registration token
-            $isVerified = Cache::get('reg_verified:' . $email);
+            $isVerified = false;
+            if (!empty($providedRegistrationToken)) {
+                $isVerified = $this->verifyTemporaryToken(
+                    'registration_verified',
+                    $providedRegistrationToken,
+                    $email
+                );
+            }
+            if (!$isVerified) {
+                // Backward compatibility: older clients rely on email-bound cache flag.
+                $isVerified = (bool) Cache::get('reg_verified:' . $email);
+            }
+
             if (!$isVerified) {
                 return $this->response->error(
                     'Registration session expired. Please start over.',
@@ -229,12 +261,27 @@ class AuthAPIController extends BaseController
             // Create member request
             $memberRequest = MemberRequest::create([
                 'user_id' => $user->id,
+                'organization_id' => $validated['organization_id'] ?? $user->organization_id,
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
                 'email' => $email,
                 'phone_number' => $validated['phone'],
                 'status' => 'pending',
             ]);
+
+            event(new CoreEntityChanged('member_request', 'created', [
+                'id' => $memberRequest->id,
+                'organization_id' => $memberRequest->organization_id,
+                'name' => trim($memberRequest->first_name.' '.$memberRequest->last_name),
+                'email' => $memberRequest->email,
+                'phone' => $memberRequest->phone_number,
+                'status' => $memberRequest->status,
+                'meta' => [
+                    'user_id' => $user->id,
+                ],
+                'created_at' => optional($memberRequest->created_at)->toISOString(),
+                'updated_at' => optional($memberRequest->updated_at)->toISOString(),
+            ]));
 
             // Create auth token
             $token = $user->createToken('auth_token')->plainTextToken;
@@ -247,6 +294,17 @@ class AuthAPIController extends BaseController
 
             Log::info('User registered successfully', ['user_id' => $user->id, 'email' => $email]);
 
+            event(new AuthActivityChanged('register', [
+                'source' => 'api',
+                'guard' => 'sanctum',
+                'organization_id' => $user->organization_id,
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+                'user_email' => $user->email,
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]));
+
             return $this->response->created([
                 'user' => (new UserResource($user))->toArray($request),
                 'member_request' => [
@@ -254,7 +312,7 @@ class AuthAPIController extends BaseController
                     'status' => $memberRequest->status,
                 ],
                 'token' => $token,
-                'expires_at' => now()->addMinutes(20)->toISOString(),
+                'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
             ], 'Registration completed successfully!');
         } catch (\Exception $e) {
             Log::error('Registration failed', ['error' => $e->getMessage()]);
@@ -271,18 +329,13 @@ class AuthAPIController extends BaseController
     /**
      * Send OTP to email
      */
-    public function sendOtp(Request $request): JsonResponse
+    public function sendOtp(SendOtpRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ]);
-
-            $email = $request->email;
-            $key = 'otp_attempts:' . $request->ip();
+            $email = strtolower($request->email);
+            $key = $this->rateLimitKey('otp_attempts', $request, $email);
             
-            // Rate limiting for OTP requests (max 3 per hour)
-            if (RateLimiter::tooManyAttempts($key, 3)) {
+            if (RateLimiter::tooManyAttempts($key, $this->otpMaxAttempts())) {
                 return $this->response->error(
                     'Too many OTP requests. Please try again later.',
                     429,
@@ -295,10 +348,10 @@ class AuthAPIController extends BaseController
             $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
             
             // Store OTP in cache for 10 minutes
-            Cache::put('otp:' . $email, $otp, now()->addMinutes(10));
+            Cache::put('otp:' . $email, $otp, now()->addMinutes($this->otpTtlMinutes()));
             
             // Increment rate limiter
-            RateLimiter::hit($key, 3600); // Reset after 1 hour
+            RateLimiter::hit($key, $this->rateLimitDecaySeconds());
 
             // Get user name
             $user = User::where('email', $email)->first();
@@ -337,15 +390,10 @@ class AuthAPIController extends BaseController
     /**
      * Verify OTP from email
      */
-    public function verifyOtp(Request $request): JsonResponse
+    public function verifyOtp(VerifyOtpRequest $request): JsonResponse
     {
         try {
-            $request->validate([
-                'email' => 'required|email',
-                'otp' => 'required|string|size:6',
-            ]);
-
-            $email = $request->email;
+            $email = strtolower($request->email);
             $otp = $request->otp;
 
             // Get stored OTP from cache
@@ -371,14 +419,14 @@ class AuthAPIController extends BaseController
             Cache::forget('otp:' . $email);
 
             // Generate a temporary token for password reset or 2FA flow
-            $token = Cache::put('otp_verified:' . $email, true, now()->addMinutes(15));
+            $token = $this->createTemporaryToken('otp_verified', $email, $this->otpTokenTtlMinutes());
 
             Log::info('OTP verified successfully', ['email' => $email]);
 
             return $this->response->success([
                 'verified' => true,
                 'token' => $token,
-                'expires_at' => now()->addMinutes(15)->toISOString(),
+                'expires_at' => now()->addMinutes($this->otpTokenTtlMinutes())->toISOString(),
             ], 'OTP verified successfully');
         } catch (ValidationException $e) {
             return $this->response->error(
@@ -400,9 +448,9 @@ class AuthAPIController extends BaseController
     public function login(LoginRequest $request): JsonResponse
     {
         try {
-            // Check rate limiting
-            $key = 'login_attempts:' . $request->ip();
-            if (RateLimiter::tooManyAttempts($key, 5)) {
+            $normalizedEmail = strtolower((string) $request->input('email'));
+            $key = $this->rateLimitKey('login_attempts', $request, $normalizedEmail);
+            if (RateLimiter::tooManyAttempts($key, $this->loginMaxAttempts())) {
                 return $this->response->error(
                     'Too many login attempts. Please try again later.',
                     429,
@@ -412,13 +460,10 @@ class AuthAPIController extends BaseController
             }
 
             $fields = $request->validated();
-            $user = User::where('email', $fields['email'])->first();
-            Log::info('Login Message', [
-                ...$fields
-            ]);
+            $user = User::where('email', strtolower($fields['email']))->first();
             // Increment rate limiter on failed attempt
             if (!$user || !Hash::check($fields['password'], $user->password)) {
-                RateLimiter::hit($key);
+                RateLimiter::hit($key, $this->rateLimitDecaySeconds());
 
                 return $this->response->error(
                     'Invalid email or password.',
@@ -435,9 +480,7 @@ class AuthAPIController extends BaseController
 
             // Create token
             $token = $user->createToken('auth_coco_token')->plainTextToken;
-            Log::info('Login Message', [
-                ...$user->toArray()
-            ]);
+            Log::info('Login successful', ['user_id' => $user->id, 'email' => $user->email]);
 
             // Dispatch login notification email with device info
             $deviceInfo = [
@@ -457,10 +500,21 @@ class AuthAPIController extends BaseController
                 $user->name ?? $user->first_name
             )->onQueue('default');
 
+            event(new AuthActivityChanged('login', [
+                'source' => 'api',
+                'guard' => 'sanctum',
+                'organization_id' => $user->organization_id,
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+                'user_email' => $user->email,
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]));
+
             return $this->response->success([
                 'user' => (new UserResource($user))->toArray($request),
                 'token' => $token,
-                'expires_at' => now()->addMinutes(60)->toISOString(),
+                'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
             ], 'Login successful');
         } catch (\Exception $e) {
             return $this->response->error(
@@ -475,22 +529,23 @@ class AuthAPIController extends BaseController
 
     public function logout(Request $request): JsonResponse
     {
-        try {
-            $request->user()->tokens()->delete();
+        $user = $request->user();
+        $result = $this->authService->logout($request);
 
-            return $this->response->success(
-                null,
-                'Logged out successfully'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Logout failed: ' . $e->getMessage(),
-                500,
-                'LOGOUT_ERROR',
-                [],
-                $e
-            );
+        if (($result['success'] ?? false) === true && $user) {
+            event(new AuthActivityChanged('logout', [
+                'source' => 'api',
+                'guard' => 'sanctum',
+                'organization_id' => $user->organization_id,
+                'user_id' => $user->id,
+                'user_name' => $user->name,
+                'user_email' => $user->email,
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]));
         }
+
+        return $this->serviceResponse($result, 'Logged out successfully');
     }
 
     /**
@@ -525,33 +580,10 @@ class AuthAPIController extends BaseController
      */
     public function refresh(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-
-            if (!$user) {
-                return $this->response->unauthorized('User not authenticated');
-            }
-            // $user->tokens->delete();
-
-            // Delete current token only
-            $request->user()->currentAccessToken()->delete();
-
-            // Create new token
-            $token = $user->createToken('auth_coco_token')->plainTextToken;
-            Log::info('User token =' . $token);
-            return $this->response->success([
-                'token' => $token,
-                'expires_at' => now()->addMinutes(60)->toISOString(),
-            ], 'Token refreshed successfully');
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Token refresh failed: ' . $e->getMessage(),
-                500,
-                'TOKEN_REFRESH_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->refresh($request),
+            'Token refreshed successfully'
+        );
     }
 
     /**
@@ -577,212 +609,41 @@ class AuthAPIController extends BaseController
     /**
      * Send password reset PIN to user's email
      */
-    public function sendPasswordResetPin(Request $request): JsonResponse
+    public function sendPasswordResetPin(SendPasswordResetPinRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'email' => 'required|email|exists:users,email',
-            ]);
-
-            $email = strtolower($request->email);
-            $key = 'password_reset_attempts:' . $request->ip();
-            
-            // Rate limiting for password reset requests (max 3 per hour)
-            if (RateLimiter::tooManyAttempts($key, 3)) {
-                return $this->response->error(
-                    'Too many password reset requests. Please try again later.',
-                    429,
-                    'PASSWORD_RESET_RATE_LIMIT_EXCEEDED',
-                    ['retry_after' => RateLimiter::availableIn($key)]
-                );
-            }
-
-            // Invalidate any existing unused PINs for this email
-            PasswordResetPin::where('email', $email)
-                ->where('used', false)
-                ->update(['used' => true]);
-
-            // Generate 6-digit PIN
-            $pin = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            
-            // Store PIN in database with 15 minute expiration
-            PasswordResetPin::create([
-                'email' => $email,
-                'pin' => $pin,
-                'expires_at' => now()->addMinutes(15),
-            ]);
-            
-            // Increment rate limiter
-            RateLimiter::hit($key, 3600);
-
-            // Get user name for the email
-            $user = User::where('email', $email)->first();
-            $userName = $user->name ?? $user->first_name ?? 'User';
-
-            // Dispatch PIN email job
-            SendOtpJob::dispatch(
-                $email,
-                $pin,
-                $userName,
-                'Password Reset'
-            )->onQueue('default');
-
-            Log::info('Password reset PIN sent', ['email' => $email]);
-
-            return $this->response->success([
-                'email' => $email,
-                'expires_in' => 900, // 15 minutes in seconds
-            ], 'Password reset PIN sent successfully. Please check your email.');
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to send password reset PIN: ' . $e->getMessage(),
-                500,
-                'PASSWORD_RESET_PIN_SEND_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->sendPasswordResetPin($request, strtolower($request->email)),
+            'Password reset PIN sent successfully. Please check your email.'
+        );
     }
 
     /**
      * Verify password reset PIN
      */
-    public function verifyPasswordResetPin(Request $request): JsonResponse
+    public function verifyPasswordResetPin(VerifyPasswordResetPinRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'email' => 'required|email',
-                'pin' => 'required|string|size:6',
-            ]);
-
-            $email = strtolower($request->email);
-            $pin = $request->pin;
-
-            // Find valid PIN
-            $resetPin = PasswordResetPin::findValidPin($email, $pin);
-
-            if (!$resetPin) {
-                return $this->response->error(
-                    'Invalid or expired PIN. Please request a new password reset PIN.',
-                    400,
-                    'INVALID_PIN'
-                );
-            }
-
-            // Increment attempts
-            $resetPin->incrementAttempts();
-
-            // Check if too many attempts
-            if ($resetPin->hasExceededMaxAttempts()) {
-                $resetPin->markAsUsed();
-                return $this->response->error(
-                    'Too many invalid attempts. Please request a new PIN.',
-                    400,
-                    'PIN_ATTEMPTS_EXCEEDED'
-                );
-            }
-
-            // Clear PIN from cache and mark as used
-            $resetPin->markAsUsed();
-
-            // Generate a temporary token for password reset (valid for 15 minutes)
-            $resetToken = Cache::put('password_reset_verified:' . $email, true, now()->addMinutes(15));
-
-            Log::info('Password reset PIN verified', ['email' => $email]);
-
-            return $this->response->success([
-                'verified' => true,
-                'reset_token' => $resetToken,
-                'expires_at' => now()->addMinutes(15)->toISOString(),
-            ], 'PIN verified successfully. You can now reset your password.');
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'PIN verification failed: ' . $e->getMessage(),
-                500,
-                'PIN_VERIFY_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->verifyPasswordResetPin(
+                strtolower($request->email),
+                (string) $request->pin
+            ),
+            'PIN verified successfully. You can now reset your password.'
+        );
     }
 
     /**
      * Reset password after PIN verification
      */
-    public function resetPassword(Request $request): JsonResponse
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'email' => 'required|email',
-                'password' => 'required|string|min:8|confirmed',
-            ]);
-
-            $email = strtolower($request->email);
-
-            // Verify reset token
-            $isVerified = Cache::get('password_reset_verified:' . $email);
-            if (!$isVerified) {
-                return $this->response->error(
-                    'Password reset session expired. Please start the reset process again.',
-                    400,
-                    'PASSWORD_RESET_EXPIRED'
-                );
-            }
-
-            // Find user
-            $user = User::where('email', $email)->first();
-            if (!$user) {
-                return $this->response->error(
-                    'User not found.',
-                    404,
-                    'USER_NOT_FOUND'
-                );
-            }
-
-            // Update password
-            $user->update([
-                'password' => Hash::make($request->password),
-            ]);
-
-            // Clear reset token
-            Cache::forget('password_reset_verified:' . $email);
-
-            // Invalidate all existing tokens (force re-login)
-            $user->tokens()->delete();
-
-            Log::info('Password reset successfully', ['user_id' => $user->id, 'email' => $email]);
-
-            return $this->response->success(
-                null,
-                'Password reset successfully. Please login with your new password.'
-            );
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Password reset failed: ' . $e->getMessage(),
-                500,
-                'PASSWORD_RESET_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->resetPassword(
+                strtolower($request->email),
+                (string) $request->password,
+                $request->input('reset_token')
+            ),
+            'Password reset successfully. Please login with your new password.'
+        );
     }
 
     /**
@@ -846,171 +707,66 @@ class AuthAPIController extends BaseController
     }
 
     /**
+     * Create and persist a short-lived verification token linked to an email.
+     */
+    protected function createTemporaryToken(string $namespace, string $email, int $ttlMinutes): string
+    {
+        $token = Str::random(64);
+        Cache::put($namespace . ':token:' . $token, $email, now()->addMinutes($ttlMinutes));
+        Cache::put($namespace . ':email:' . $email, true, now()->addMinutes($ttlMinutes));
+
+        return $token;
+    }
+
+    /**
+     * Validate a short-lived verification token and consume it.
+     */
+    protected function verifyTemporaryToken(string $namespace, string $token, string $email): bool
+    {
+        $tokenCacheKey = $namespace . ':token:' . $token;
+        $cachedEmail = Cache::get($tokenCacheKey);
+
+        if ($cachedEmail !== $email) {
+            return false;
+        }
+
+        Cache::forget($tokenCacheKey);
+        Cache::forget($namespace . ':email:' . $email);
+
+        return true;
+    }
+
+    /**
      * Setup MFA for authenticated user
      */
-    public function setupMFA(Request $request): JsonResponse
+    public function setupMFA(SetupMfaRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'method' => 'required|string|in:totp,sms,email',
-            ]);
-
-            $user = $request->user();
-            $method = $request->get('method');
-            $secret = null;
-            $backupCodes = [];
-
-            if ($method === 'totp') {
-                // Generate TOTP secret
-                $secret = base64_encode(random_bytes(32));
-                // Generate backup codes
-                for ($i = 0; $i < 10; $i++) {
-                    $backupCodes[] = strtoupper(substr(md5(uniqid($user->id . $i, true)), 0, 8));
-                }
-            }
-
-            // Store pending MFA setup in cache
-            Cache::put('mfa_setup:' . $user->id, [
-                'method' => $method,
-                'secret' => $secret,
-                'backup_codes' => $backupCodes,
-                'created_at' => now()->toISOString(),
-            ], now()->addMinutes(30));
-
-            Log::info('MFA setup initiated', ['user_id' => $user->id, 'method' => $method]);
-
-            return $this->response->success([
-                'method' => $method,
-                'secret' => $secret,
-                'backup_codes' => $backupCodes,
-                'expires_in' => 1800, // 30 minutes
-            ], 'MFA setup initiated successfully.');
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'MFA setup failed: ' . $e->getMessage(),
-                500,
-                'MFA_SETUP_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->setupMFA($request),
+            'MFA setup initiated successfully.'
+        );
     }
 
     /**
      * Verify MFA setup with code
      */
-    public function verifyMFASetup(Request $request): JsonResponse
+    public function verifyMFASetup(VerifyMfaSetupRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'code' => 'required|string',
-            ]);
-
-            $user = $request->user();
-            $pendingSetup = Cache::get('mfa_setup:' . $user->id);
-
-            if (!$pendingSetup) {
-                return $this->response->error(
-                    'MFA setup session expired. Please start over.',
-                    400,
-                    'MFA_SETUP_EXPIRED'
-                );
-            }
-
-            // In production, verify TOTP code here
-            // For now, accept any 6-digit code for TOTP
-            if ($pendingSetup['method'] === 'totp' && strlen($request->code) === 6) {
-                // TOTP verification would happen here
-            }
-
-            // Enable MFA for user
-            $user->update([
-                'two_factor_secret' => $pendingSetup['secret'],
-                'two_factor_method' => $pendingSetup['method'],
-                'two_factor_enabled' => true,
-                'two_factor_verified_at' => now(),
-            ]);
-
-            Cache::forget('mfa_setup:' . $user->id);
-
-            Log::info('MFA setup completed', ['user_id' => $user->id, 'method' => $pendingSetup['method']]);
-
-            return $this->response->success([
-                'verified' => true,
-                'backup_codes' => $pendingSetup['backup_codes'],
-            ], 'MFA enabled successfully. Please save your backup codes.');
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'MFA verification failed: ' . $e->getMessage(),
-                500,
-                'MFA_VERIFY_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->verifyMFASetup($request),
+            'MFA enabled successfully. Please save your backup codes.'
+        );
     }
 
     /**
      * Disable MFA for authenticated user
      */
-    public function disableMFA(Request $request): JsonResponse
+    public function disableMFA(DisableMfaRequest $request): JsonResponse
     {
-        try {
-            $request->validate([
-                'password' => 'required|string',
-            ]);
-
-            $user = $request->user();
-
-            // Verify password before disabling MFA
-            if (!Hash::check($request->password, $user->password)) {
-                return $this->response->error(
-                    'Invalid password.',
-                    401,
-                    'INVALID_PASSWORD'
-                );
-            }
-
-            $user->update([
-                'two_factor_secret' => null,
-                'two_factor_method' => null,
-                'two_factor_enabled' => false,
-                'two_factor_verified_at' => null,
-            ]);
-
-            Log::info('MFA disabled', ['user_id' => $user->id]);
-
-            return $this->response->success(
-                null,
-                'MFA disabled successfully.'
-            );
-        } catch (ValidationException $e) {
-            return $this->response->error(
-                $e->validator->errors()->first(),
-                422,
-                'VALIDATION_ERROR'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to disable MFA: ' . $e->getMessage(),
-                500,
-                'MFA_DISABLE_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->disableMFA($request),
+            'MFA disabled successfully.'
+        );
     }
 
     /**
@@ -1018,23 +774,10 @@ class AuthAPIController extends BaseController
      */
     public function getMFAStatus(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-
-            return $this->response->success([
-                'is_enabled' => $user->two_factor_enabled ?? false,
-                'method' => $user->two_factor_method ?? null,
-                'is_verified' => $user->two_factor_verified_at !== null,
-            ], 'MFA status retrieved successfully.');
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to get MFA status: ' . $e->getMessage(),
-                500,
-                'MFA_STATUS_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->getMFAStatus($request),
+            'MFA status retrieved successfully.'
+        );
     }
 
     /**
@@ -1042,40 +785,10 @@ class AuthAPIController extends BaseController
      */
     public function getSessions(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-            $currentTokenId = $request->user()->currentAccessToken()->id;
-
-            $tokens = $user->tokens()->where('name', 'auth_coco_token')->get();
-
-            $sessions = $tokens->map(function ($token) use ($currentTokenId) {
-                return [
-                    'id' => $token->id,
-                    'device_id' => $token->id,
-                    'device_info' => $this->getDeviceInfo($token->user_agent ?? ''),
-                    'platform' => $this->getPlatformInfo($token->user_agent ?? ''),
-                    'ip_address' => $token->ip_address ?? 'Unknown',
-                    'user_agent' => $token->user_agent ?? 'Unknown',
-                    'created_at' => $token->created_at->toISOString(),
-                    'last_activity_at' => ($token->last_used_at ?? $token->created_at)->toISOString(),
-                    'expires_at' => now()->addMinutes(20)->toISOString(),
-                    'is_active' => $token->id === $currentTokenId,
-                    'is_current' => $token->id === $currentTokenId,
-                ];
-            });
-
-            return $this->response->success([
-                'sessions' => $sessions,
-            ], 'Sessions retrieved successfully.');
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to get sessions: ' . $e->getMessage(),
-                500,
-                'SESSIONS_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->getSessions($request),
+            'Sessions retrieved successfully.'
+        );
     }
 
     /**
@@ -1083,44 +796,10 @@ class AuthAPIController extends BaseController
      */
     public function terminateSession(Request $request, string $sessionId): JsonResponse
     {
-        try {
-            $user = $request->user();
-            $currentTokenId = $request->user()->currentAccessToken()->id;
-
-            // Prevent terminating current session
-            if ((string) $sessionId === (string) $currentTokenId) {
-                return $this->response->error(
-                    'Cannot terminate current session.',
-                    400,
-                    'CANNOT_TERMINATE_CURRENT'
-                );
-            }
-
-            $deleted = $user->tokens()->where('id', $sessionId)->delete();
-
-            if ($deleted === 0) {
-                return $this->response->error(
-                    'Session not found.',
-                    404,
-                    'SESSION_NOT_FOUND'
-                );
-            }
-
-            Log::info('Session terminated', ['user_id' => $user->id, 'session_id' => $sessionId]);
-
-            return $this->response->success(
-                null,
-                'Session terminated successfully.'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to terminate session: ' . $e->getMessage(),
-                500,
-                'SESSION_TERMINATE_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->terminateSession($request, $sessionId),
+            'Session terminated successfully.'
+        );
     }
 
     /**
@@ -1128,30 +807,10 @@ class AuthAPIController extends BaseController
      */
     public function terminateOtherSessions(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-            $currentTokenId = $request->user()->currentAccessToken()->id;
-
-            $user->tokens()
-                ->where('id', '!=', $currentTokenId)
-                ->where('name', 'auth_coco_token')
-                ->delete();
-
-            Log::info('All other sessions terminated', ['user_id' => $user->id]);
-
-            return $this->response->success(
-                null,
-                'All other sessions terminated successfully.'
-            );
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to terminate sessions: ' . $e->getMessage(),
-                500,
-                'SESSIONS_TERMINATE_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->terminateOtherSessions($request),
+            'All other sessions terminated successfully.'
+        );
     }
 
     /**
@@ -1159,40 +818,10 @@ class AuthAPIController extends BaseController
      */
     public function getSecurityActivity(Request $request): JsonResponse
     {
-        try {
-            $user = $request->user();
-            $limit = $request->get('limit', 10);
-
-            $recentTokens = $user->tokens()
-                ->where('name', 'auth_coco_token')
-                ->orderBy('last_used_at', 'desc')
-                ->limit($limit)
-                ->get();
-
-            $activities = $recentTokens->map(function ($token) {
-                return [
-                    'id' => $token->id,
-                    'type' => 'login',
-                    'description' => 'Login from ' . $this->getPlatformInfo($token->user_agent ?? ''),
-                    'ip_address' => $token->ip_address ?? 'Unknown',
-                    'device_info' => $token->user_agent ?? 'Unknown',
-                    'timestamp' => ($token->last_used_at ?? $token->created_at)->toISOString(),
-                    'status' => 'success',
-                ];
-            });
-
-            return $this->response->success([
-                'activities' => $activities,
-            ], 'Security activity retrieved successfully.');
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to get security activity: ' . $e->getMessage(),
-                500,
-                'SECURITY_ACTIVITY_ERROR',
-                [],
-                $e
-            );
-        }
+        return $this->serviceResponse(
+            $this->authService->getSecurityActivity($request),
+            'Security activity retrieved successfully.'
+        );
     }
 
     /**
@@ -1200,22 +829,94 @@ class AuthAPIController extends BaseController
      */
     public function getLockoutStatus(Request $request): JsonResponse
     {
-        try {
-            $key = 'login_attempts:' . $request->ip();
+        return $this->serviceResponse(
+            $this->authService->getLockoutStatus($request),
+            'Lockout status retrieved successfully.'
+        );
+    }
 
-            return $this->response->success([
-                'is_locked' => RateLimiter::tooManyAttempts($key, 5),
-                'remaining_seconds' => RateLimiter::availableIn($key),
-                'attempts_remaining' => max(0, 5 - RateLimiter::attempts($key)),
-            ], 'Lockout status retrieved successfully.');
-        } catch (\Exception $e) {
-            return $this->response->error(
-                'Failed to get lockout status: ' . $e->getMessage(),
-                500,
-                'LOCKOUT_STATUS_ERROR',
-                [],
-                $e
+    protected function authTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.token_ttl_minutes', 20);
+    }
+
+    protected function otpTtlMinutes(): int
+    {
+        return (int) config('coco.auth.otp_ttl_minutes', 10);
+    }
+
+    protected function otpTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.registration_ttl_minutes', 15);
+    }
+
+    protected function registrationTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.registration_ttl_minutes', 15);
+    }
+
+    protected function passwordResetTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.password_reset_ttl_minutes', 15);
+    }
+
+    protected function mfaSetupTtlMinutes(): int
+    {
+        return (int) config('coco.auth.mfa_setup_ttl_minutes', 30);
+    }
+
+    protected function loginMaxAttempts(): int
+    {
+        return (int) config('coco.auth.login_max_attempts', 5);
+    }
+
+    protected function otpMaxAttempts(): int
+    {
+        return (int) config('coco.auth.otp_max_attempts', 3);
+    }
+
+    protected function passwordResetMaxAttempts(): int
+    {
+        return (int) config('coco.auth.password_reset_max_attempts', 3);
+    }
+
+    protected function pinMaxAttempts(): int
+    {
+        return (int) config('coco.auth.pin_max_attempts', 5);
+    }
+
+    protected function rateLimitDecaySeconds(): int
+    {
+        return (int) config('coco.auth.rate_limit_decay_seconds', 3600);
+    }
+
+    protected function rateLimitKey(string $action, Request $request, ?string $identifier = null): string
+    {
+        $suffix = $identifier ?: $request->ip();
+        return sprintf('%s:%s|%s', $action, strtolower((string) $suffix), $request->ip());
+    }
+
+    protected function serviceResponse(array $result, string $defaultSuccessMessage): JsonResponse
+    {
+        if (($result['success'] ?? false) === true) {
+            return $this->response->success(
+                $result['data'] ?? null,
+                $result['message'] ?? $defaultSuccessMessage,
+                $result['status'] ?? 200
             );
         }
+
+        $error = $result['error'] ?? [];
+        $details = [];
+        if (isset($error['retry_after'])) {
+            $details['retry_after'] = $error['retry_after'];
+        }
+
+        return $this->response->error(
+            $error['message'] ?? 'Operation failed.',
+            $result['status'] ?? 400,
+            $error['code'] ?? 'SERVICE_ERROR',
+            $details
+        );
     }
 }

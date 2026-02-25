@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Jobs;
+namespace Codizium\Core\Jobs;
 
-use Codizium\CocoCore\Mail\LoginNotificationMailable;
+use Codizium\Core\Mail\LoginNotificationMailable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

@@ -1,7 +1,7 @@
 <?php
-namespace Codizium\CocoCore\Traits;
+namespace Codizium\Core\Traits;
 
-use Codizium\CocoCore\Models\Attachment;
+use Codizium\Core\Models\Attachment;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -55,7 +55,7 @@ trait HasAttachment
      * @param string $label
      * @param string $storage
      * @param string $path
-     * @return Codizum\CocoCore\Models\Attachment
+     * @return Codizum\Core\Models\Attachment
      */
     public function attach(
         UploadedFile $file,

@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +13,7 @@ class ModelStatus extends Model
     use HasFactory, HasUuids, SoftDeletes;
 
     protected $table = 'ic_model_status';
-    protected $connection = 'multi_tenancy';
+    
 
     protected $fillable = [
         'is_active',

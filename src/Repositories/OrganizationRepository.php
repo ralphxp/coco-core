@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Repositories;
+namespace Codizium\Core\Repositories;
 
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 

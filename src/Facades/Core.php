@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Facades;
+namespace Codizium\Core\Facades;
 
 use Illuminate\Support\Facades\Facade;
 
-class CocoCore extends Facade {
+class Core extends Facade {
     protected static function getFacadeAccessor() {
-        return "coco-core";
+        return "codizium-core";
     }
 }

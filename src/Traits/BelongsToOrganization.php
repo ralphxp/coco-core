@@ -1,8 +1,8 @@
 <?php
-namespace Codizium\CocoCore\Traits;
+namespace Codizium\Core\Traits;
 
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Scopes\OrganizationScope;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Scopes\OrganizationScope;
 
 trait BelongsToOrganization
 {

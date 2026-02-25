@@ -1,9 +1,9 @@
 <?php
 
-use Codizium\CocoCore\Controllers\API\AuthAPIController;
-use Codizium\CocoCore\Controllers\API\PermissionAPIController;
-use Codizium\CocoCore\Controllers\API\RoleAPIController;
-// use Codizium\CocoCore\Http\Controllers\Api\AuthController;
+use Codizium\Core\Controllers\API\AuthAPIController;
+use Codizium\Core\Controllers\API\PermissionAPIController;
+use Codizium\Core\Controllers\API\RoleAPIController;
+// use Codizium\Core\Http\Controllers\Api\AuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,6 +19,7 @@ Route::prefix('')->group(function () {
     Route::post('/auth/login', [AuthAPIController::class, 'login']);
     Route::post('/auth/send-otp', [AuthAPIController::class, 'sendOtp']);
     Route::post('/auth/verify-otp', [AuthAPIController::class, 'verifyOtp']);
+    Route::get('/auth/csrf-token', [AuthAPIController::class, 'csrfToken']);
     
     // Password reset routes
     Route::post('/auth/password-reset/send-pin', [AuthAPIController::class, 'sendPasswordResetPin']);
@@ -40,7 +41,7 @@ Route::prefix('')->group(function () {
     });
 
     // Check app URL availability (for organization creation)
-    Route::post('/organizations/check-app-url', [\Codizium\CocoCore\Controllers\API\OrganizationAPIController::class, 'checkAppUrlAvailability']);
+    Route::post('/organizations/check-app-url', [\Codizium\Core\Controllers\API\OrganizationAPIController::class, 'checkAppUrlAvailability']);
 });
 
 // Protected routes
@@ -48,10 +49,10 @@ Route::prefix('')->group(function () {
 //         Route::prefix('core')
 //         ->name('core-api.')
 //         ->group(function () {
-//         Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
+//         Route::resource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
 //         });
 //     });
-// Route::get('settings', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
+// Route::get('settings', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
 
 Route::prefix('/core')
     ->middleware([
@@ -69,23 +70,25 @@ Route::prefix('/core')
         // 'throttle:codizium_core',
     ])
     ->group(function () {
-        Route::resource('organizations', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
+        Route::resource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
 
         // app settings route
         Route::prefix('settings')->name('settings.')->group(function () {
-            Route::get('/', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
-            Route::get('{setting}', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'show'])->name('show');
-            Route::put('/', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'update'])->name('update');
-            Route::patch('{setting}/reset', [\Codizium\CocoCore\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
+            Route::get('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
+            Route::get('{setting}', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'show'])->name('show');
+            Route::put('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'update'])->name('update');
+            Route::patch('{setting}/reset', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
         });
     });
-Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+Route::resource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
-        Route::post('auth/logout', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'logout'])->name('api.logout');
-        Route::post('auth/refresh', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'refresh'])->name('api.refresh');
-        Route::post('broadcasting/auth', [\Codizium\CocoCore\Controllers\API\AuthAPIController::class, 'broadcastAuth'])->name('api.broadcasting.auth');
+        Route::post('auth/logout', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'logout'])->name('api.logout');
+        Route::post('auth/refresh', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'refresh'])->name('api.refresh');
+        Route::get('auth/me', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'me'])->name('api.me');
+        Route::post('broadcasting/auth', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'broadcastAuth'])->name('api.broadcasting.auth');
+        Route::post('push-tokens', [\Codizium\Core\Controllers\API\PushTokenAPIController::class, 'store'])->name('api.push-tokens.store');
         
         // MFA routes
         Route::prefix('auth/mfa')->name('auth.mfa.')->group(function () {
@@ -123,11 +126,11 @@ Route::middleware(['auth:sanctum'])
             ])
             ->group(function () {
                 // api routes
-                Route::resource('users', \Codizium\CocoCore\Controllers\API\UserAPIController::class)->except(['edit', 'create']);
-                Route::post('lookup/username', [\Codizium\CocoCore\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
+                Route::resource('users', \Codizium\Core\Controllers\API\UserAPIController::class)->except(['edit', 'create']);
+                Route::post('lookup/username', [\Codizium\Core\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
 
                 // member routes
-                // Route::resource('members', \Codizium\CocoCore\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
+                // Route::resource('members', \Codizium\Core\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
                 // Roles
                 Route::resource('roles', RoleAPIController::class)->except(['create', 'edit', 'show']);
@@ -136,44 +139,44 @@ Route::middleware(['auth:sanctum'])
 
                 // KYC routes
                 Route::prefix('members/{org}/kyc')->name('members.kyc.')->group(function () {
-                    Route::post('/submit', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'submitKyc'])->name('submit');
-                    Route::post('/update', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'updateKyc'])->name('update');
-                    Route::get('/status', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'getKycStatus'])->name('status');
-                    Route::post('/verify/{memberId}', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'verifyKyc'])->name('verify');
-                    Route::post('/admin-submit/{memberId}', [\Codizium\CocoCore\Controllers\API\MemberAPIController::class, 'adminSubmitKyc'])->name('admin-submit');
+                    Route::post('/submit', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'submitKyc'])->name('submit');
+                    Route::post('/update', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'updateKyc'])->name('update');
+                    Route::get('/status', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'getKycStatus'])->name('status');
+                    Route::post('/verify/{memberId}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'verifyKyc'])->name('verify');
+                    Route::post('/admin-submit/{memberId}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'adminSubmitKyc'])->name('admin-submit');
                 });
 
                 // organization route
-                Route::resource('org', \Codizium\CocoCore\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
-                Route::resource('artifacts', \Codizium\CocoCore\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
-                Route::resource('features', \Codizium\CocoCore\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
-                Route::resource('attachments', \Codizium\CocoCore\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
+                Route::resource('org', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
+                Route::resource('artifacts', \Codizium\Core\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
+                Route::resource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+                Route::resource('attachments', \Codizium\Core\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
 
                 // Plans and Subscriptions
-                Route::resource('plans', \Codizium\CocoCore\Controllers\API\PlanAPIController::class)->except(['edit', 'create']);
-                Route::resource('subscriptions', \Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class)->except(['edit', 'create']);
-                Route::post('subscriptions/{id}/cancel', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'cancel']);
-                Route::post('subscriptions/{id}/suspend', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'suspend']);
-                Route::post('subscriptions/{id}/reactivate', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'reactivate']);
-                Route::get('subscriptions/{id}/history', [\Codizium\CocoCore\Controllers\API\SubscriptionAPIController::class, 'history']);
+                Route::resource('plans', \Codizium\Core\Controllers\API\PlanAPIController::class)->except(['edit', 'create']);
+                Route::resource('subscriptions', \Codizium\Core\Controllers\API\SubscriptionAPIController::class)->except(['edit', 'create']);
+                Route::post('subscriptions/{id}/cancel', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'cancel']);
+                Route::post('subscriptions/{id}/suspend', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'suspend']);
+                Route::post('subscriptions/{id}/reactivate', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'reactivate']);
+                Route::get('subscriptions/{id}/history', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'history']);
 
                 // Subscription Payments
-                Route::resource('payments', \Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class)->except(['edit', 'create', 'store', 'update', 'destroy']);
-                Route::post('payments/{id}/process', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'process']);
-                Route::post('payments/callback', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'callback']);
-                Route::get('payments/overdue/list', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'overdue']);
-                Route::get('payments/statistics', [\Codizium\CocoCore\Controllers\API\SubscriptionPaymentAPIController::class, 'statistics']);
+                Route::resource('payments', \Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class)->except(['edit', 'create', 'store', 'update', 'destroy']);
+                Route::post('payments/{id}/process', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'process']);
+                Route::post('payments/callback', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'callback']);
+                Route::get('payments/overdue/list', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'overdue']);
+                Route::get('payments/statistics', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'statistics']);
 
 
 
                 // Management Interface Routes
                 Route::prefix('management')->name('management.')->group(function () {
-                    Route::get('dashboard', [\Codizium\CocoCore\Controllers\ManagementController::class, 'dashboard'])->name('dashboard');
-                    Route::get('navigation', [\Codizium\CocoCore\Controllers\ManagementController::class, 'getNavigation'])->name('navigation');
-                    Route::get('system-health', [\Codizium\CocoCore\Controllers\ManagementController::class, 'systemHealth'])->name('system-health');
-                    Route::get('activities', [\Codizium\CocoCore\Controllers\ManagementController::class, 'getRecentActivities'])->name('activities');
-                    Route::post('export-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'exportConfiguration'])->name('export-configuration');
-                    Route::post('import-configuration', [\Codizium\CocoCore\Controllers\ManagementController::class, 'importConfiguration'])->name('import-configuration');
+                    Route::get('dashboard', [\Codizium\Core\Controllers\ManagementController::class, 'dashboard'])->name('dashboard');
+                    Route::get('navigation', [\Codizium\Core\Controllers\ManagementController::class, 'getNavigation'])->name('navigation');
+                    Route::get('system-health', [\Codizium\Core\Controllers\ManagementController::class, 'systemHealth'])->name('system-health');
+                    Route::get('activities', [\Codizium\Core\Controllers\ManagementController::class, 'getRecentActivities'])->name('activities');
+                    Route::post('export-configuration', [\Codizium\Core\Controllers\ManagementController::class, 'exportConfiguration'])->name('export-configuration');
+                    Route::post('import-configuration', [\Codizium\Core\Controllers\ManagementController::class, 'importConfiguration'])->name('import-configuration');
 
 
 

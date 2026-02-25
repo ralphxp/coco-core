@@ -1,13 +1,13 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
-use Codizium\CocoCore\Traits\BelongsToOrganization;
-use Codizium\CocoCore\Traits\HasAttachment;
-use Codizium\CocoCore\Traits\HasCuid;
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Traits\BelongsToOrganization;
+use Codizium\Core\Traits\HasAttachment;
+use Codizium\Core\Traits\HasCuid;
+use Codizium\Core\Traits\HasStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -35,7 +35,7 @@ class User extends Authenticatable
         'meta_info'
     ];
 
-    protected $connection = 'multi_tenancy';
+    
 
     /**
      * The attributes that should be hidden for serialization.
@@ -72,7 +72,7 @@ class User extends Authenticatable
 
     public function member()
     {
-        return $this->hasOne(\Codizium\CocoCore\Models\Member::class, 'user_id', 'id');
+        return $this->hasOne(\Codizium\Core\Models\Member::class, 'user_id', 'id');
     }
 
     public function account()
@@ -82,12 +82,12 @@ class User extends Authenticatable
 
     public function organization()
     {
-        return $this->belongsTo(\Codizium\CocoCore\Models\Organization::class, 'organization_id', 'id');
+        return $this->belongsTo(\Codizium\Core\Models\Organization::class, 'organization_id', 'id');
     }
 
     public function member_requests()
     {
-        return $this->hasMany(\Codizium\CocoCore\Models\MemberRequest::class, 'user_id', 'id');
+        return $this->hasMany(\Codizium\Core\Models\MemberRequest::class, 'user_id', 'id');
     }
 
     public function hasMemberRequestPending(): bool

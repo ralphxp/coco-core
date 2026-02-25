@@ -1,7 +1,7 @@
 <?php
-namespace Codizium\CocoCore\Managers;
+namespace Codizium\Core\Managers;
 
-use Codizium\CocoCore\Helpers\CurlHelper;
+use Codizium\Core\Helpers\CurlHelper;
 
 class SMSManager
 {

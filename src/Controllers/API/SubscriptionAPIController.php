@@ -1,12 +1,12 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Models\Plan;
-use Codizium\CocoCore\Models\Subscription;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Models\Plan;
+use Codizium\Core\Models\Subscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -284,7 +284,7 @@ class SubscriptionAPIController extends BaseController
         try {
             $subscription = Subscription::findOrFail($id);
 
-            $history = \Codizium\CocoCore\Models\SubscriptionHistory::where('subscription_id', $id)
+            $history = \Codizium\Core\Models\SubscriptionHistory::where('subscription_id', $id)
                 ->with(['plan'])
                 ->orderBy('created_at', 'desc')
                 ->paginate(20);

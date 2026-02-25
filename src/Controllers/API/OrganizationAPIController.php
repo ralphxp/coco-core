@@ -1,11 +1,11 @@
 <?php 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Enums\ResponseStatus;
-use Codizium\CocoCore\Requests\CreateOrganizationRequest;
-use Codizium\CocoCore\Services\OrganizationService;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Enums\ResponseStatus;
+use Codizium\Core\Requests\CreateOrganizationRequest;
+use Codizium\Core\Services\OrganizationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
@@ -179,7 +179,7 @@ class OrganizationAPIController extends BaseController
             $appUrl = $request->app_url;
 
             // Check if app_url already exists in meta_info
-            $exists = \Codizium\CocoCore\Models\Organization::where('meta_info->app_url', $appUrl)
+            $exists = \Codizium\Core\Models\Organization::where('meta_info->app_url', $appUrl)
                 ->orWhere('website', 'like', '%' . $appUrl . '%')
                 ->exists();
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Requests;
+namespace Codizium\Core\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use App\Models\User;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Exceptions\Flutterwave;
+namespace Codizium\Core\Exceptions\Flutterwave;
 
 /**
  * Exception thrown when a transfer operation fails.

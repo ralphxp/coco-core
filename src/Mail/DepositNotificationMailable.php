@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Mail;
+namespace Codizium\Core\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -42,7 +42,7 @@ class DepositNotificationMailable extends Mailable
     public function build(): self
     {
         return $this->subject('Deposit Alert - ' . config('app.name'))
-            ->view('coco-core::emails.deposit-notification')
+            ->view('codizium-core::emails.deposit-notification')
             ->with([
                 'userName' => $this->userName,
                 'amount' => $this->amount,

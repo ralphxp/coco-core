@@ -1,20 +1,20 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
 use App\Models\User;
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Enums\KycStatus;
-use Codizium\CocoCore\Managers\PaystackManager;
-use Codizium\CocoCore\Models\KycAuditLog;
-use Codizium\CocoCore\Models\Member;
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Requests\CreateMemberRequest;
-use Codizium\CocoCore\Requests\SubmitKycRequest;
-use Codizium\CocoCore\Requests\UpdateKycRequest;
-use Codizium\CocoCore\Resources\MemberResource;
-use Codizium\CocoCore\Services\MemberService;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Enums\KycStatus;
+use Codizium\Core\Managers\PaystackManager;
+use Codizium\Core\Models\KycAuditLog;
+use Codizium\Core\Models\Member;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Requests\CreateMemberRequest;
+use Codizium\Core\Requests\SubmitKycRequest;
+use Codizium\Core\Requests\UpdateKycRequest;
+use Codizium\Core\Resources\MemberResource;
+use Codizium\Core\Services\MemberService;
 use Codizium\Finance\Services\AccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;

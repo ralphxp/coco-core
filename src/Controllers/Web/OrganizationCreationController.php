@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\Web;
+namespace Codizium\Core\Controllers\Web;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Enums\ResponseStatus;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
-use Codizium\CocoCore\Services\OrganizationService;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Enums\ResponseStatus;
+use Codizium\Core\Helpers\CoreJsonResponse;
+use Codizium\Core\Services\OrganizationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Inertia\Inertia;
@@ -36,7 +36,7 @@ class OrganizationCreationController extends BaseController
     /**
      * Store new organization with admin user
      */
-    public function store(\Codizium\CocoCore\Requests\CreateOrganizationRequest $request): JsonResponse
+    public function store(\Codizium\Core\Requests\CreateOrganizationRequest $request): JsonResponse
     {
         try {
             $org = $this->orgService->createWithAdmin($request->all());

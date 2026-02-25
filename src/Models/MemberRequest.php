@@ -1,17 +1,20 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Traits\HasStatus;
 
 class MemberRequest extends BaseModel
 {
     use HasStatus;
     protected $table = 'core_member_request';
     protected $fillable = [
+        'organization_id',
         'user_id',
         'first_name',
         'last_name',
+        'other_names',
+        'title',
         'email',
         'phone_number',
         'date_of_birth',

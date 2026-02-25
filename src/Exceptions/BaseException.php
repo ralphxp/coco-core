@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Exceptions;
+namespace Codizium\Core\Exceptions;
 
 use Exception;
 use Illuminate\Http\Request;
@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Base Exception for CocoCore Module
+ * Base Exception for Core Module
  * 
- * Provides a standardized base exception class that all CocoCore exceptions
+ * Provides a standardized base exception class that all Core exceptions
  * should extend from, ensuring consistent error handling and logging.
  */
 abstract class BaseException extends Exception
@@ -169,7 +169,7 @@ abstract class BaseException extends Exception
         // Determine log level based on status code
         $level = $this->determineLogLevel($this->statusCode);
         
-        Log::log($level, 'CocoCore Exception', $logData);
+        Log::log($level, 'Core Exception', $logData);
     }
 
     /**

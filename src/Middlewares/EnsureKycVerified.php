@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Middlewares;
+namespace Codizium\Core\Middlewares;
 
 use Closure;
-use Codizium\CocoCore\Enums\KycStatus;
+use Codizium\Core\Enums\KycStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 

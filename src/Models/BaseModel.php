@@ -1,12 +1,12 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Scopes\OrganizationScope;
-use Codizium\CocoCore\Traits\BelongsToOrganization;
-use Codizium\CocoCore\Traits\HasArtifact;
-use Codizium\CocoCore\Traits\HasAttachment;
-use Codizium\CocoCore\Traits\HasCuid;
+use Codizium\Core\Scopes\OrganizationScope;
+use Codizium\Core\Traits\BelongsToOrganization;
+use Codizium\Core\Traits\HasArtifact;
+use Codizium\Core\Traits\HasAttachment;
+use Codizium\Core\Traits\HasCuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -17,7 +17,7 @@ use Spatie\Permission\Traits\HasRoles;
 abstract class BaseModel extends Model
 {
     use HasFactory,
-        HasCuid, // Custom UUID trait for additional UUID features
+        HasCuid, 
         HasPermissions,
         HasRoles,
         SoftDeletes,

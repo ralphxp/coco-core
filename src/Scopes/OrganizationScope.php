@@ -1,7 +1,7 @@
 <?php
-namespace Codizium\CocoCore\Scopes;
+namespace Codizium\Core\Scopes;
 
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Scope;
@@ -19,7 +19,7 @@ class OrganizationScope implements Scope
         $org = app(Organization::class);
 
         if ($org && $org->id) {
-            $builder->where('organization_id', $org->id);
+            $builder->where($model->qualifyColumn('organization_id'), $org->id);
         }
     }
 }

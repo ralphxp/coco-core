@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Interfaces;
+namespace Codizium\Core\Interfaces;
 
 interface ResourceController
 {

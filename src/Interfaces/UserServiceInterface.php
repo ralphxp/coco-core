@@ -1,14 +1,14 @@
 <?php
 
-namespace Codizium\CocoCore\Interfaces;
+namespace Codizium\Core\Interfaces;
 
-use Codizium\CocoCore\Models\Member;
+use Codizium\Core\Models\Member;
 use Illuminate\Support\Collection;
 
 /**
  * User Service Interface for dependency injection
  * 
- * Defines the contract for user-related operations in the coco-core module.
+ * Defines the contract for user-related operations in the codizium-core module.
  * Provides methods for user management, authentication, and profile operations.
  */
 interface UserServiceInterface

@@ -1,10 +1,10 @@
 <?php
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Traits\HasArtifact;
-use Codizium\CocoCore\Traits\HasAttachment;
-use Codizium\CocoCore\Traits\HasCuid;
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Traits\HasArtifact;
+use Codizium\Core\Traits\HasAttachment;
+use Codizium\Core\Traits\HasCuid;
+use Codizium\Core\Traits\HasStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;

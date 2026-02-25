@@ -1,5 +1,5 @@
 <?php
-namespace Codizium\CocoCore\Managers;
+namespace Codizium\Core\Managers;
 
 class FlutterwaveManager
 {
@@ -8,7 +8,7 @@ class FlutterwaveManager
     protected $baseUrl = 'https://api.flutterwave.com/v3/';
     public function __construct()
     {
-        $this->curl = new \Codizium\CocoCore\Helpers\CurlHelper();
+        $this->curl = new \Codizium\Core\Helpers\CurlHelper();
         $this->curl->setHeader('Content-Type', 'application/json');
         $this->curl->setHeader('accept','application/json');
         $this->curl->setHeader('Authorization', 'Bearer ' . env('FLUTTERWAVE_SECRET_KEY', 'FLWSECK_TEST-SANDBOXDEMOKEY-X'));

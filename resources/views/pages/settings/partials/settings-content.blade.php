@@ -23,12 +23,12 @@
     <div class="settings-content">
         <!-- General Settings -->
         <div id="general-settings" class="settings-panel">
-            @include('coco-core::pages.settings.partials.nav.general-settings')
+            @include('codizium-core::pages.settings.partials.nav.general-settings')
         </div>
 
         <!-- Web Settings -->
         <div id="web-settings" class="settings-panel hidden">
-            @include('coco-core::pages.settings.partials.nav.web-settings')
+            @include('codizium-core::pages.settings.partials.nav.web-settings')
         </div>
 
         <!-- Security Settings -->

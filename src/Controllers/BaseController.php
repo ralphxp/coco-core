@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers;
+namespace Codizium\Core\Controllers;
 
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
+use Codizium\Core\Helpers\CoreJsonResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Foundation\Bus\DispatchesJobs;

@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Models\Feature;
-use Codizium\CocoCore\Models\Artifiact;
-use Codizium\CocoCore\Models\KycAuditLog;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Models\Feature;
+use Codizium\Core\Models\Artifiact;
+use Codizium\Core\Models\KycAuditLog;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;

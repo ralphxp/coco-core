@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\API;
+namespace Codizium\Core\Controllers\API;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Models\Organization;
 use Illuminate\Http\Request;
 
 class PlatformSettingsAPIController extends BaseController
@@ -11,7 +11,7 @@ class PlatformSettingsAPIController extends BaseController
     public function updateOrganizationInfo(Request $request, $id)
     {
 
-        $Organization = \Codizium\CocoCore\Models\Organization::find($id);
+        $Organization = \Codizium\Core\Models\Organization::find($id);
         $Organization->fill($request->input());
         $Organization->save();
 
@@ -21,7 +21,7 @@ class PlatformSettingsAPIController extends BaseController
     public function updateOrganizationAddress(Request $request, $id)
     {
 
-        $Organization = \Codizium\CocoCore\Models\Organization::find($id);
+        $Organization = \Codizium\Core\Models\Organization::find($id);
         $Organization->fill($request->input());
         $Organization->save();
 

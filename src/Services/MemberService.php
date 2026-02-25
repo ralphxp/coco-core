@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
 use App\Models\User;
-use Codizium\CocoCore\Enums\KycStatus;
-use Codizium\CocoCore\Models\KycAuditLog;
-use Codizium\CocoCore\Models\Member;
+use Codizium\Core\Enums\KycStatus;
+use Codizium\Core\Models\KycAuditLog;
+use Codizium\Core\Models\Member;
 
 class MemberService
 {

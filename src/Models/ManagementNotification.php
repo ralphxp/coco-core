@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

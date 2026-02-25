@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Exceptions\Paystack;
+namespace Codizium\Core\Exceptions\Paystack;
 
-use Codizium\CocoCore\Exceptions\BaseException;
+use Codizium\Core\Exceptions\BaseException;
 
 /**
  * Base exception for all Paystack-related errors.

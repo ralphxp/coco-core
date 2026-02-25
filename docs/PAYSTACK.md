@@ -1,6 +1,6 @@
 # Paystack Integration
 
-This document provides a comprehensive guide to using the Paystack integration in the CocoCore application.
+This document provides a comprehensive guide to using the Paystack integration in the Core application.
 
 ## Table of Contents
 
@@ -31,7 +31,7 @@ This document provides a comprehensive guide to using the Paystack integration i
 ```php
 'providers' => [
     // ...
-    Codizium\CocoCore\Providers\PaystackServiceProvider::class,
+    Codizium\Core\Providers\PaystackServiceProvider::class,
 ],
 ```
 
@@ -40,7 +40,7 @@ This document provides a comprehensive guide to using the Paystack integration i
 ```php
 'aliases' => [
     // ...
-    'Paystack' => Codizium\CocoCore\Facades\Paystack::class,
+    'Paystack' => Codizium\Core\Facades\Paystack::class,
 ],
 ```
 
@@ -88,7 +88,7 @@ return [
 ### Using Dependency Injection
 
 ```php
-use Codizium\CocoCore\Interfaces\PaystackManagerInterface;
+use Codizium\Core\Interfaces\PaystackManagerInterface;
 
 class PaymentController extends Controller
 {
@@ -104,7 +104,7 @@ class PaymentController extends Controller
 ### Using the Facade
 
 ```php
-use Codizium\CocoCore\Facades\Paystack;
+use Codizium\Core\Facades\Paystack;
 
 // Initialize a payment
 $response = Paystack::initializePayment([
@@ -121,7 +121,7 @@ $authUrl = $response['authorization_url'];
 ### Creating Instance Manually
 
 ```php
-use Codizium\CocoCore\Services\PaystackManager;
+use Codizium\Core\Services\PaystackManager;
 
 $paystack = PaystackManager::fromConfig([
     'secret_key' => 'your_key',
@@ -435,7 +435,7 @@ Route::post('/webhooks/paystack', [WebhookController::class, 'handle']);
 ### Handle Webhook
 
 ```php
-use Codizium\CocoCore\Facades\Paystack;
+use Codizium\Core\Facades\Paystack;
 
 class WebhookController extends Controller
 {
@@ -492,9 +492,9 @@ if (!$isValid) {
 ### Try-Catch Pattern
 
 ```php
-use Codizium\CocoCore\Facades\Paystack;
-use Codizium\CocoCore\Exceptions\Paystack\PaymentException;
-use Codizium\CocoCore\Exceptions\Paystack\PaystackAPIException;
+use Codizium\Core\Facades\Paystack;
+use Codizium\Core\Exceptions\Paystack\PaymentException;
+use Codizium\Core\Exceptions\Paystack\PaystackAPIException;
 
 try {
     $payment = Paystack::initializePayment($data);
@@ -572,8 +572,8 @@ if ($result['requires_rollback']) {
 ### Unit Testing
 
 ```php
-use Codizium\CocoCore\Services\PaystackManager;
-use Codizium\CocoCore\Exceptions\Paystack\PaymentException;
+use Codizium\Core\Services\PaystackManager;
+use Codizium\Core\Exceptions\Paystack\PaymentException;
 
 class PaystackTest extends TestCase
 {
@@ -703,4 +703,4 @@ For issues and questions:
 
 ## License
 
-This integration is part of the CocoCore package and is licensed under the MIT license.
+This integration is part of the Core package and is licensed under the MIT license.

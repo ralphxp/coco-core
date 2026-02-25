@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 
 class Artifiact extends BaseModel

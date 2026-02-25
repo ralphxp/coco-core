@@ -1,11 +1,15 @@
-<?php 
-namespace Codizium\CocoCore\Traits;
+<?php
+namespace Codizium\Core\Traits;
+
+use Codizium\Core\Support\FeatureRegistry;
 
 trait HasFeatures
 {
+    protected ?array $resolvedFeatureValues = null;
+
     public function features()
     {
-        return $this->morphMany(\Codizium\CocoCore\Models\Feature::class, 'model');
+        return $this->morphMany(\Codizium\Core\Models\Feature::class, 'model');
     }
 
     public function getFeatures()
@@ -15,12 +19,34 @@ trait HasFeatures
 
     public function getFeature(string $name)
     {
+        $name = FeatureRegistry::normalizeKey($name);
+        if ($name === '') {
+            return null;
+        }
+
         return $this->features()->latest()->where('name', $name)->first();
     }
 
     public function addFeature(array $data)
     {
-        return $this->features()->firstOrCreate($data);
+        $name = FeatureRegistry::normalizeKey((string) ($data['name'] ?? ''));
+        if ($name === '') {
+            throw new \InvalidArgumentException('Feature name is required.');
+        }
+
+        $feature = $this->features()->updateOrCreate(
+            ['name' => $name],
+            [
+                'value' => FeatureRegistry::toBool($data['value'] ?? false),
+                'description' => $data['description'] ?? null,
+                'type' => $data['type'] ?? null,
+                'metadata' => $data['metadata'] ?? null,
+            ]
+        );
+
+        $this->flushFeatureCache();
+
+        return $feature;
     }
 
     public function deleteFeature(string $featureId, bool $force = false)
@@ -29,9 +55,13 @@ trait HasFeatures
 
         if ($feature) {
             if ($force) {
-                return $feature->forceDelete();
+                $deleted = $feature->forceDelete();
+                $this->flushFeatureCache();
+                return $deleted;
             } else {
-                return $feature->delete();
+                $deleted = $feature->delete();
+                $this->flushFeatureCache();
+                return $deleted;
             }
         }
 
@@ -40,16 +70,35 @@ trait HasFeatures
 
     public function getFeatureValue(string $name, $default = null)
     {
+        $name = FeatureRegistry::normalizeKey($name);
+        if ($name === '') {
+            return $default;
+        }
+
         $feature = $this->getFeature($name);
-        return $feature ? $feature->value : $default;
+        if ($feature) {
+            return $feature->value;
+        }
+
+        if (FeatureRegistry::has($name)) {
+            return FeatureRegistry::defaultValue($name, (bool) $default);
+        }
+
+        return $default;
     }
 
     public function setFeatureValue(string $name, $value, $description = null, $type = null, $metadata = null)
     {
+        $name = FeatureRegistry::normalizeKey($name);
+        if ($name === '') {
+            throw new \InvalidArgumentException('Feature name is required.');
+        }
+
         $feature = $this->getFeature($name);
+        $normalizedValue = FeatureRegistry::toBool($value);
 
         if ($feature) {
-            $feature->value = $value;
+            $feature->value = $normalizedValue;
             if ($description !== null) {
                 $feature->description = $description;
             }
@@ -63,16 +112,82 @@ trait HasFeatures
         } else {
             $this->addFeature([
                 'name' => $name,
-                'value' => $value,
+                'value' => $normalizedValue,
                 'description' => $description,
                 'type' => $type,
                 'metadata' => $metadata
             ]);
         }
+
+        $this->flushFeatureCache();
     }
 
     public function hasFeature(string $name): bool
     {
-        return $this->features()->where('name',$name)->where('value', 'true')->exists();
+        $name = FeatureRegistry::normalizeKey($name);
+        if ($name === '') {
+            return false;
+        }
+
+        $parent = FeatureRegistry::parent($name);
+        if ($parent && !$this->hasFeature($parent)) {
+            return false;
+        }
+
+        $values = $this->resolvedFeatureValues();
+        if (array_key_exists($name, $values)) {
+            return FeatureRegistry::toBool($values[$name]);
+        }
+
+        if (FeatureRegistry::has($name)) {
+            return FeatureRegistry::defaultValue($name, false);
+        }
+
+        return false;
+    }
+
+    public function featureStates(array $keys = []): array
+    {
+        $featureKeys = !empty($keys) ? $keys : FeatureRegistry::keys();
+
+        $states = [];
+        foreach ($featureKeys as $key) {
+            $normalized = FeatureRegistry::normalizeKey((string) $key);
+            if ($normalized === '') {
+                continue;
+            }
+
+            $states[$normalized] = $this->hasFeature($normalized);
+        }
+
+        return $states;
+    }
+
+    public function flushFeatureCache(): void
+    {
+        $this->resolvedFeatureValues = null;
+        $this->unsetRelation('features');
+    }
+
+    protected function resolvedFeatureValues(bool $refresh = false): array
+    {
+        if ($refresh || $this->resolvedFeatureValues === null) {
+            $this->resolvedFeatureValues = [];
+
+            $rows = $this->features()
+                ->latest()
+                ->get(['name', 'value']);
+
+            foreach ($rows as $row) {
+                $key = FeatureRegistry::normalizeKey((string) $row->name);
+                if ($key === '' || array_key_exists($key, $this->resolvedFeatureValues)) {
+                    continue;
+                }
+
+                $this->resolvedFeatureValues[$key] = FeatureRegistry::toBool($row->value);
+            }
+        }
+
+        return $this->resolvedFeatureValues;
     }
 }

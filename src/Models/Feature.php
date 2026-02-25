@@ -1,7 +1,7 @@
 <?php
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Traits\HasStatus;
 
 class Feature extends BaseModel
 {

@@ -1,6 +1,6 @@
 # Flutterwave Integration
 
-This document provides a comprehensive guide to using the Flutterwave integration in the CocoCore application.
+This document provides a comprehensive guide to using the Flutterwave integration in the Core application.
 
 ## Table of Contents
 
@@ -32,7 +32,7 @@ This document provides a comprehensive guide to using the Flutterwave integratio
 ```php
 'providers' => [
     // ...
-    Codizium\CocoCore\Providers\FlutterwaveServiceProvider::class,
+    Codizium\Core\Providers\FlutterwaveServiceProvider::class,
 ],
 ```
 
@@ -41,7 +41,7 @@ This document provides a comprehensive guide to using the Flutterwave integratio
 ```php
 'aliases' => [
     // ...
-    'Flutterwave' => Codizium\CocoCore\Facades\Flutterwave::class,
+    'Flutterwave' => Codizium\Core\Facades\Flutterwave::class,
 ],
 ```
 
@@ -89,7 +89,7 @@ return [
 ### Using Dependency Injection
 
 ```php
-use Codizium\CocoCore\Interfaces\FlutterwaveManagerInterface;
+use Codizium\Core\Interfaces\FlutterwaveManagerInterface;
 
 class PaymentController extends Controller
 {
@@ -105,7 +105,7 @@ class PaymentController extends Controller
 ### Using the Facade
 
 ```php
-use Codizium\CocoCore\Facades\Flutterwave;
+use Codizium\Core\Facades\Flutterwave;
 
 // Initialize a payment
 $response = Flutterwave::initializePayment([
@@ -124,7 +124,7 @@ $response = Flutterwave::initializePayment([
 ### Creating Instance Manually
 
 ```php
-use Codizium\CocoCore\Services\FlutterwaveManager;
+use Codizium\Core\Services\FlutterwaveManager;
 
 // Sandbox environment
 $flutterwave = FlutterwaveManager::sandbox('your_secret_key');
@@ -436,7 +436,7 @@ Route::post('/webhooks/flutterwave', [WebhookController::class, 'handle']);
 ### Handle Webhook
 
 ```php
-use Codizium\CocoCore\Facades\Flutterwave;
+use Codizium\Core\Facades\Flutterwave;
 
 class WebhookController extends Controller
 {
@@ -489,9 +489,9 @@ if (!$isValid) {
 ### Try-Catch Pattern
 
 ```php
-use Codizium\CocoCore\Facades\Flutterwave;
-use Codizium\CocoCore\Exceptions\Flutterwave\PaymentException;
-use Codizium\CocoCore\Exceptions\Flutterwave\FlutterwaveAPIException;
+use Codizium\Core\Facades\Flutterwave;
+use Codizium\Core\Exceptions\Flutterwave\PaymentException;
+use Codizium\Core\Exceptions\Flutterwave\FlutterwaveAPIException;
 
 try {
     $payment = Flutterwave::initializePayment($data);
@@ -544,8 +544,8 @@ try {
 ### Unit Testing
 
 ```php
-use Codizium\CocoCore\Services\FlutterwaveManager;
-use Codizium\CocoCore\Exceptions\Flutterwave\PaymentException;
+use Codizium\Core\Services\FlutterwaveManager;
+use Codizium\Core\Exceptions\Flutterwave\PaymentException;
 
 class FlutterwaveTest extends TestCase
 {
@@ -687,4 +687,4 @@ For issues and questions:
 
 ## License
 
-This integration is part of the CocoCore package and is licensed under the MIT license.
+This integration is part of the Core package and is licensed under the MIT license.

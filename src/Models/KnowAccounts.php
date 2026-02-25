@@ -1,7 +1,7 @@
 <?php
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Traits\HasCuid;
+use Codizium\Core\Traits\HasCuid;
 use Illuminate\Database\Eloquent\Model;
 
 class KnowAccounts extends Model

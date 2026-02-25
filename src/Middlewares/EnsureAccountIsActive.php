@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Middleware;
+namespace Codizium\Core\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;

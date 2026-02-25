@@ -1,11 +1,11 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers;
+namespace Codizium\Core\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Services\ManagementService;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Services\ManagementService;
 
 class ManagementController extends BaseController
 {

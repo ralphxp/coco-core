@@ -11,11 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('roles', function (Blueprint $table) {
+        Schema::hasTable('roles') && Schema::table('roles', function (Blueprint $table) {
             $table->foreignUuid('organization_id')->nullable()->references('id')->on('i_organizations');
             $table->softDeletes();
         });
-        Schema::table('permissions', function (Blueprint $table) {
+        Schema::hasTable('permissions') && Schema::table('permissions', function (Blueprint $table) {
             $table->foreignUuid('organization_id')->nullable()->references('id')->on('i_organizations');
             $table->softDeletes();
         });

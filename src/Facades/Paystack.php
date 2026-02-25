@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Facades;
+namespace Codizium\Core\Facades;
 
-use Codizium\CocoCore\Interfaces\PaystackManagerInterface;
+use Codizium\Core\Interfaces\PaystackManagerInterface;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Facade;
  * This facade provides a convenient way to access the PaystackManager
  * service throughout the application using static method calls.
  * 
- * @package Codizium\CocoCore\Facades
+ * @package Codizium\Core\Facades
  * @version 1.0.0
  * 
  * @method static string getBaseUrl()
@@ -72,7 +72,7 @@ class Paystack extends Facade
     /**
      * Get the PaystackManager instance.
      * 
-     * @return \Codizium\CocoCore\Interfaces\PaystackManagerInterface
+     * @return \Codizium\Core\Interfaces\PaystackManagerInterface
      */
     public static function getManager(): PaystackManagerInterface
     {

@@ -1,11 +1,13 @@
 <?php
 
-namespace Codizium\CocoCore\Helpers;
+namespace Codizium\Core\Helpers;
 
-use Codizium\CocoCore\Enums\ResponseStatus;
-use Codizium\CocoCore\Exceptions\BaseException;
+use Codizium\Core\Enums\ResponseStatus;
+use Codizium\Core\Exceptions\BaseException;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\ResourceCollection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -135,21 +137,26 @@ class CoreJsonResponse
             $responseData['data'] = $this->encryptSensitiveData($responseData['data']);
         }
 
-        // Add pagination info if data is paginated
-        if ($data && !is_array($data) && method_exists($data, 'toArray')) {
-            $arrayData = method_exists($data, 'toArray') && $data instanceof \Illuminate\Http\Resources\Json\ResourceCollection
-                ? $data->toArray($this->request)
-                : $data->toArray();
-            if (isset($arrayData['data'])) {
-                $responseData['pagination'] = [
-                    'current_page' => $data->currentPage(),
-                    'last_page' => $data->lastPage(),
-                    'per_page' => $data->perPage(),
-                    'total' => $data->total(),
-                    'from' => $data->firstItem(),
-                    'to' => $data->lastItem(),
-                ];
-            }
+        // Add pagination info when the response payload wraps a paginator.
+        if ($data instanceof ResourceCollection && $data->resource instanceof LengthAwarePaginator) {
+            $paginator = $data->resource;
+            $responseData['pagination'] = [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ];
+        } elseif ($data instanceof LengthAwarePaginator) {
+            $responseData['pagination'] = [
+                'current_page' => $data->currentPage(),
+                'last_page' => $data->lastPage(),
+                'per_page' => $data->perPage(),
+                'total' => $data->total(),
+                'from' => $data->firstItem(),
+                'to' => $data->lastItem(),
+            ];
         }
 
         return $this->buildResponse($responseData, $statusCode, $headers);

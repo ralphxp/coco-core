@@ -1,14 +1,13 @@
 <?php
 
-namespace Codizium\CocoCore\Middlewares;
+namespace Codizium\Core\Middlewares;
 
 use Illuminate\Http\Request;
 use Closure;
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Services\OrganizationService;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Services\OrganizationService;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth;
 
 class OrganizationMiddleware
 {
@@ -25,13 +24,12 @@ class OrganizationMiddleware
         $schemeHost = $request->getSchemeAndHttpHost();
         $uri = $request->getRequestUri();
 
-        if ((
-           
-            $host == 'localhost')) {
-            \Log::info('Development environment detected, skipping organization resolution.');
-            // dd('dev');
-            return $next($request);
-        }
+        // if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+        //     \Log::info('Development environment detected, skipping organization resolution.');
+        //     return $next($request);
+        // }
+
+
 
         // Ensure we're on central DB to query organizations
         if (DB::getDefaultConnection() !== 'mysql') {
@@ -106,10 +104,11 @@ class OrganizationMiddleware
             }
         }
 
-        // $request->merge(['organization' => $organization]);
+        $request->attributes->set('organization', $organization);
         Config::set('app.name', $organization->name);
         app()->instance(Organization::class, $organization);
         config(['tenancy.organization' => $organization]);
+        // dd($organization->hasFeature('finance'));
 
         return $next($request);
     }

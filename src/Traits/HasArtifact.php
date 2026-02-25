@@ -1,12 +1,12 @@
 <?php
 
-namespace Codizium\CocoCore\Traits;
+namespace Codizium\Core\Traits;
 
 trait HasArtifact
 {
     public function artifacts()
     {
-        return $this->morphMany(\Codizium\CocoCore\Models\Artifiact::class, 'model');
+        return $this->morphMany(\Codizium\Core\Models\Artifiact::class, 'model');
     }
 
     public function getArtifact(string $name)

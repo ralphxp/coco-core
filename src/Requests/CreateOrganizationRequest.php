@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Requests;
+namespace Codizium\Core\Requests;
 
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Models\Organization;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules;
 

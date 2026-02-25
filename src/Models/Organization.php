@@ -1,13 +1,13 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 use App\Models\User;
-use Codizium\CocoCore\Traits\HasArtifact;
-use Codizium\CocoCore\Traits\HasAttachment;
-use Codizium\CocoCore\Traits\HasCuid;
-use Codizium\CocoCore\Traits\HasFeatures;
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Traits\HasArtifact;
+use Codizium\Core\Traits\HasAttachment;
+use Codizium\Core\Traits\HasCuid;
+use Codizium\Core\Traits\HasFeatures;
+use Codizium\Core\Traits\HasStatus;
 use Codizium\Finance\Models\{
     Deposit,
     Ledger,
@@ -111,7 +111,7 @@ class Organization extends Model
      */
     public function subscriptions()
     {
-        return $this->hasMany(\Codizium\CocoCore\Models\Subscription::class, 'organization_id', 'id');
+        return $this->hasMany(\Codizium\Core\Models\Subscription::class, 'organization_id', 'id');
     }
 
     /**
@@ -127,7 +127,7 @@ class Organization extends Model
      */
     public function subscriptionPayments()
     {
-        return $this->hasMany(\Codizium\CocoCore\Models\SubscriptionPayment::class, 'organization_id', 'id');
+        return $this->hasMany(\Codizium\Core\Models\SubscriptionPayment::class, 'organization_id', 'id');
     }
 
     /**

@@ -1,10 +1,10 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
 use App\Mail\OrganizationCreated;
-use Codizium\CocoCore\Models\Organization;
-use Codizium\CocoCore\Resources\OrganizationResource;
+use Codizium\Core\Models\Organization;
+use Codizium\Core\Resources\OrganizationResource;
 use Codizium\Finance\Services\CpanelDatabaseService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -68,7 +68,7 @@ class OrganizationService
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
             $org->addArtifact(['name' => 'site_description', 'value' => $data['basicInfo']['description'] ?? "This is the site of " . $org->name]);
 
-            \CocoCore::seed_roles();
+            \Core::seed_roles();
 
             // Create admin user from nested data
             $data['organization_id'] = $org->id;
@@ -222,7 +222,7 @@ class OrganizationService
             $org->addArtifact(['name' => 'site_title', 'value' => $org->name]);
             $org->addArtifact(['name' => 'site_description', 'value' => $data['basicInfo']['description'] ?? "This is the site of " . $org->name]);
 
-            \CocoCore::seed_roles($org);
+            \Core::seed_roles($org);
 
             // Create admin user from nested data
             $userData = [
@@ -484,7 +484,7 @@ class OrganizationService
             // List of migration paths
             $paths = [
                 __DIR__ . '/../../database/migrations',
-                \CocoCore::migrationPath(),
+                \Core::migrationPath(),
                 \LoanModule::migrationPath(),
                 \Finance::migrationPath(),
                 

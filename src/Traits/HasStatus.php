@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Traits;
+namespace Codizium\Core\Traits;
 
 use Carbon\Carbon;
-use Codizium\CocoCore\Models\ModelStatus;
+use Codizium\Core\Models\ModelStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 

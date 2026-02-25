@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers;
+namespace Codizium\Core\Controllers;
 
-use Codizium\CocoCore\Mails\DemoRequest;
+use Codizium\Core\Mails\DemoRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 

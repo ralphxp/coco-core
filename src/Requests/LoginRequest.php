@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Requests;
+namespace Codizium\Core\Requests;
 
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +27,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'email' => ['required', 'string', 'email', 'lowercase'],
             'password' => ['required', 'string'],
         ];
     }
@@ -49,8 +49,6 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        Auth::user()->createToken('auth_coco_token');
-
         RateLimiter::clear($this->throttleKey());
     }
 
@@ -61,7 +59,8 @@ class LoginRequest extends FormRequest
      */
     public function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), 5)) {
+        $maxAttempts = (int) config('coco.auth.login_max_attempts', 5);
+        if (! RateLimiter::tooManyAttempts($this->throttleKey(), $maxAttempts)) {
             return;
         }
 

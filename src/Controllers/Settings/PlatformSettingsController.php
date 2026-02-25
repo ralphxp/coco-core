@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Controllers\Settings;
+namespace Codizium\Core\Controllers\Settings;
 
-use Codizium\CocoCore\Controllers\BaseController;
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Models\Organization;
 use Illuminate\Http\Request;
 
 class PlatformSettingsController extends BaseController

@@ -1,14 +1,14 @@
 <?php
 
-namespace Codizium\CocoCore\Interfaces;
+namespace Codizium\Core\Interfaces;
 
-use Codizium\CocoCore\Models\Organization;
+use Codizium\Core\Models\Organization;
 use Illuminate\Support\Collection;
 
 /**
  * Organization Service Interface for dependency injection
  * 
- * Defines the contract for organization-related operations in the coco-core module.
+ * Defines the contract for organization-related operations in the codizium-core module.
  * Provides methods for organization management, database setup, and tenant operations.
  */
 interface OrganizationServiceInterface

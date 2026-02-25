@@ -1,9 +1,9 @@
 <?php
 
-namespace Codizium\CocoCore\Providers;
+namespace Codizium\Core\Providers;
 
-use Codizium\CocoCore\Interfaces\FlutterwaveManagerInterface;
-use Codizium\CocoCore\Services\FlutterwaveManager;
+use Codizium\Core\Interfaces\FlutterwaveManagerInterface;
+use Codizium\Core\Services\FlutterwaveManager;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -12,7 +12,7 @@ use Illuminate\Support\ServiceProvider;
  * This service provider registers the FlutterwaveManager service
  * with the Laravel service container for dependency injection.
  * 
- * @package Codizium\CocoCore\Providers
+ * @package Codizium\Core\Providers
  * @version 1.0.0
  */
 class FlutterwaveServiceProvider extends ServiceProvider

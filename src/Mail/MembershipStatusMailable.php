@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Mail;
+namespace Codizium\Core\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -40,7 +40,7 @@ class MembershipStatusMailable extends Mailable
             : 'Membership Request Declined - ' . config('app.name');
 
         return $this->subject($subject)
-            ->view('coco-core::emails.membership-status')
+            ->view('codizium-core::emails.membership-status')
             ->with([
                 'userName' => $this->userName,
                 'organizationName' => $this->organizationName,

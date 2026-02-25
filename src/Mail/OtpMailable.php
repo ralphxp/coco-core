@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Mail;
+namespace Codizium\Core\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -30,7 +30,7 @@ class OtpMailable extends Mailable
     public function build(): self
     {
         return $this->subject('Your ' . $this->purpose . ' Code - ' . config('app.name'))
-            ->view('coco-core::emails.otp')
+            ->view('codizium-core::emails.otp')
             ->with([
                 'otp' => $this->otp,
                 'userName' => $this->userName,

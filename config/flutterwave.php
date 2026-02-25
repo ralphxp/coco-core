@@ -7,7 +7,7 @@
  * Flutterwave payment service integration. Update these values with
  * your actual Flutterwave credentials.
  * 
- * @package Codizium\CocoCore\Config
+ * @package Codizium\Core\Config
  * @version 1.0.0
  */
 

@@ -1,4 +1,8 @@
-<x-app-layout>
+@extends('layouts.app')
+
+@section('title', 'Management | '.config('app.name'))
+
+@section('content')
     <div class="management-interface">
         <!-- Header with navigation and user info -->
         <header class="management-header bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
@@ -8,7 +12,7 @@
                     <div class="flex items-center space-x-4">
                         <div class="flex-shrink-0">
                             <h1 class="text-xl font-semibold text-gray-900 dark:text-white">
-                                {{ config('app.name', 'CocoCore') }}
+                                {{ config('app.name', 'Core') }}
                             </h1>
                         </div>
                         <div class="hidden md:block">
@@ -175,22 +179,22 @@
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 <!-- Dashboard Section -->
                 <div id="dashboard-section" class="management-section">
-                    @include('coco-core::pages.management.partials.dashboard-content')
+                    @include('codizium-core::pages.management.partials.dashboard-content')
                 </div>
 
                 <!-- Settings Section -->
                 <div id="settings-section" class="management-section hidden">
-                    @include('coco-core::pages.settings.partials.settings-content')
+                    @include('codizium-core::pages.settings.partials.settings-content')
                 </div>
 
                 <!-- Artifacts Section -->
                 <div id="artifacts-section" class="management-section hidden">
-                    @include('coco-core::pages.management.partials.artifacts-content')
+                    @include('codizium-core::pages.management.partials.artifacts-content')
                 </div>
 
                 <!-- Features Section -->
                 <div id="features-section" class="management-section hidden">
-                    @include('coco-core::pages.settings.partials.features-content')
+                    @include('codizium-core::pages.settings.partials.features-content')
                 </div>
 
                 <!-- Admin Section -->
@@ -268,4 +272,4 @@
     @push('styles')
         <link href="{{ asset('css/management-interface.css') }}" rel="stylesheet">
     @endpush
-</x-app-layout>
+@endsection

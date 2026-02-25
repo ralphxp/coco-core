@@ -1,10 +1,10 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 
-use Codizium\CocoCore\Enums\KycStatus;
-use Codizium\CocoCore\Traits\HasStatus;
+use Codizium\Core\Enums\KycStatus;
+use Codizium\Core\Traits\HasStatus;
 use Codizium\LoanModule\Models\Loan;
 
 class Member extends BaseModel
@@ -18,6 +18,7 @@ class Member extends BaseModel
         'kyc_verified_at' => 'datetime',
     ];
     protected $fillable = [
+        'organization_id',
         'user_id',
         'first_name',
         'last_name',

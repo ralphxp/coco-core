@@ -1,5 +1,5 @@
 <?php
-namespace Codizium\CocoCore\Helpers;
+namespace Codizium\Core\Helpers;
 
 class CurlHelper
 {

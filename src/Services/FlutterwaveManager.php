@@ -1,15 +1,15 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
-use Codizium\CocoCore\Exceptions\Flutterwave\FlutterwaveAPIException;
-use Codizium\CocoCore\Exceptions\Flutterwave\PaymentException;
-use Codizium\CocoCore\Exceptions\Flutterwave\TransferException;
-use Codizium\CocoCore\Exceptions\Flutterwave\VirtualCardException;
-use Codizium\CocoCore\Exceptions\Flutterwave\BillPaymentException;
-use Codizium\CocoCore\Exceptions\Flutterwave\RefundException;
-use Codizium\CocoCore\Exceptions\Flutterwave\SubscriptionException;
-use Codizium\CocoCore\Interfaces\FlutterwaveManagerInterface;
+use Codizium\Core\Exceptions\Flutterwave\FlutterwaveAPIException;
+use Codizium\Core\Exceptions\Flutterwave\PaymentException;
+use Codizium\Core\Exceptions\Flutterwave\TransferException;
+use Codizium\Core\Exceptions\Flutterwave\VirtualCardException;
+use Codizium\Core\Exceptions\Flutterwave\BillPaymentException;
+use Codizium\Core\Exceptions\Flutterwave\RefundException;
+use Codizium\Core\Exceptions\Flutterwave\SubscriptionException;
+use Codizium\Core\Interfaces\FlutterwaveManagerInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +21,8 @@ use Illuminate\Support\Str;
  * This service class provides a complete wrapper for all Flutterwave API operations
  * including payments, transfers, virtual cards, bill payments, subscriptions, and more.
  * 
- * @package Codizium\CocoCore\Services
- * @author CocoCore Development Team
+ * @package Codizium\Core\Services
+ * @author Core Development Team
  * @version 1.0.0
  * @license MIT
  */
@@ -1239,7 +1239,7 @@ class FlutterwaveManager implements FlutterwaveManagerInterface
             'Authorization' => 'Bearer ' . $this->secretKey,
             'Content-Type' => 'application/json',
             'Accept' => 'application/json',
-            'User-Agent' => 'CocoCore-Flutterwave/1.0.0',
+            'User-Agent' => 'Core-Flutterwave/1.0.0',
         ];
         
         try {

@@ -1,4 +1,8 @@
-<x-app-layout>
+@extends('layouts.app')
+
+@section('title', 'Settings | '.config('app.name'))
+
+@section('content')
     <div class="row justify-content-center">
         <div class="col-xl-12">
             <div class=" row settings-wrapper d-flex">
@@ -15,11 +19,11 @@
                                             <li class="submenu-open">
                                                 <ul>
                                                     @include(
-                                                        'coco-core::pages.settings.partials.nav.general-settings',
+                                                        'codizium-core::pages.settings.partials.nav.general-settings',
                                                         ['tab' => '']
                                                     )
                                                     @include(
-                                                        'coco-core::pages.settings.partials.nav.web-settings',
+                                                        'codizium-core::pages.settings.partials.nav.web-settings',
                                                         ['tab' => '']
                                                     )
                                                     @include('finance::settings.partials.nav-menu', [
@@ -42,6 +46,4 @@
 
         </div>
     </div>
-
-
-</x-app-layout>
+@endsection

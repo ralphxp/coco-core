@@ -1,14 +1,12 @@
 <?php
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
-use Codizium\CocoCore\Traits\BelongsToOrganization;
-use Codizium\CocoCore\Traits\HasCuid;
+use Codizium\Core\Traits\BelongsToOrganization;
+use Codizium\Core\Traits\HasCuid;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Permission\Models\Role as R;
 
 class Role extends R 
 {
-    use HasCuid,
-        SoftDeletes,
-        BelongsToOrganization;
+    use BelongsToOrganization;
 }

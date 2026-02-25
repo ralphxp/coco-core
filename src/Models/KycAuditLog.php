@@ -1,6 +1,6 @@
 <?php
 
-namespace Codizium\CocoCore\Models;
+namespace Codizium\Core\Models;
 
 use App\Models\User;
 
@@ -22,8 +22,8 @@ class KycAuditLog extends BaseModel
 
     protected $casts = [
         'changed_fields' => 'array',
-        'previous_status' => \Codizium\CocoCore\Enums\KycStatus::class,
-        'new_status' => \Codizium\CocoCore\Enums\KycStatus::class,
+        'previous_status' => \Codizium\Core\Enums\KycStatus::class,
+        'new_status' => \Codizium\Core\Enums\KycStatus::class,
     ];
 
     public function member()

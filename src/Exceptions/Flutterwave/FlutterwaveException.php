@@ -1,8 +1,8 @@
 <?php
 
-namespace Codizium\CocoCore\Exceptions\Flutterwave;
+namespace Codizium\Core\Exceptions\Flutterwave;
 
-use Codizium\CocoCore\Exceptions\BaseException;
+use Codizium\Core\Exceptions\BaseException;
 
 /**
  * Base exception for all Flutterwave-related errors.

@@ -1,15 +1,18 @@
 <?php
 
-namespace Codizium\CocoCore\Services;
+namespace Codizium\Core\Services;
 
-use Codizium\CocoCore\Models\User;
-use Codizium\CocoCore\Models\PasswordResetPin;
-use Codizium\CocoCore\Helpers\CoreJsonResponse;
+use Codizium\Core\Interfaces\AuthServiceInterface;
+use Codizium\Core\Jobs\SendOtpJob;
+use Codizium\Core\Models\User;
+use Codizium\Core\Models\PasswordResetPin;
+use Codizium\Core\Helpers\CoreJsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 
 /**
  * Comprehensive Authentication Service
@@ -21,7 +24,7 @@ use Illuminate\Support\Facades\RateLimiter;
  * - Session management
  * - Security monitoring
  */
-class AuthService
+class AuthService implements AuthServiceInterface
 {
     protected CoreJsonResponse $response;
 
@@ -37,7 +40,8 @@ class AuthService
     {
         $key = 'login_attempts:' . $request->ip();
         
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        $loginMaxAttempts = (int) config('coco.auth.login_max_attempts', 5);
+        if (RateLimiter::tooManyAttempts($key, $loginMaxAttempts)) {
             return [
                 'success' => false,
                 'error' => [
@@ -82,11 +86,11 @@ class AuthService
 
         return [
             'success' => true,
-            'data' => [
-                'user' => $user,
-                'token' => $token,
-                'expires_at' => now()->addMinutes(20)->toISOString(),
-            ],
+                'data' => [
+                    'user' => $user,
+                    'token' => $token,
+                    'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
+                ],
             'message' => 'Login successful',
             'status' => 200,
         ];
@@ -98,7 +102,7 @@ class AuthService
     public function logout(Request $request): array
     {
         try {
-            $request->user()->currentAccessToken()->delete();
+            $request->user()->tokens()->delete();
             return [
                 'success' => true,
                 'message' => 'Logged out successfully',
@@ -138,7 +142,7 @@ class AuthService
                 'success' => true,
                 'data' => [
                     'token' => $token,
-                    'expires_at' => now()->addMinutes(20)->toISOString(),
+                    'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
                 ],
                 'status' => 200,
             ];
@@ -154,20 +158,21 @@ class AuthService
     /**
      * Send password reset PIN
      */
-    public function sendPasswordResetPin(string $email): array
+    public function sendPasswordResetPin(Request $request, string $email): array
     {
         $user = User::where('email', $email)->first();
         if (!$user) {
             return [
                 'success' => true,
-                'message' => 'If an account exists, a PIN will be sent.',
+                'data' => ['email' => $email, 'expires_in' => $this->passwordResetTokenTtlMinutes() * 60],
+                'message' => 'If the account exists, a password reset PIN has been sent.',
                 'status' => 200,
             ];
         }
 
-        $key = 'password_reset_attempts:' . $email;
+        $key = $this->rateLimitKey('password_reset_attempts', $request, $email);
         
-        if (RateLimiter::tooManyAttempts($key, 3)) {
+        if (RateLimiter::tooManyAttempts($key, $this->passwordResetMaxAttempts())) {
             return [
                 'success' => false,
                 'error' => [
@@ -186,16 +191,24 @@ class AuthService
         PasswordResetPin::create([
             'email' => $email,
             'pin' => $pin,
-            'expires_at' => now()->addMinutes(15),
+            'expires_at' => now()->addMinutes($this->passwordResetTokenTtlMinutes()),
         ]);
         
-        RateLimiter::hit($key, 3600);
+        RateLimiter::hit($key, $this->rateLimitDecaySeconds());
+        $userName = $user->name ?? $user->first_name ?? 'User';
+
+        SendOtpJob::dispatch(
+            $email,
+            $pin,
+            $userName,
+            'Password Reset'
+        )->onQueue('default');
 
         Log::info('Password reset PIN sent', ['email' => $email]);
 
         return [
             'success' => true,
-            'data' => ['email' => $email, 'expires_in' => 900],
+            'data' => ['email' => $email, 'expires_in' => $this->passwordResetTokenTtlMinutes() * 60],
             'status' => 200,
         ];
     }
@@ -217,7 +230,7 @@ class AuthService
 
         $resetPin->incrementAttempts();
 
-        if ($resetPin->hasExceededMaxAttempts()) {
+        if ($resetPin->hasExceededMaxAttempts((int) config('coco.auth.pin_max_attempts', 5))) {
             $resetPin->markAsUsed();
             return [
                 'success' => false,
@@ -227,14 +240,14 @@ class AuthService
         }
 
         $resetPin->markAsUsed();
-        $resetToken = Cache::put('password_reset_verified:' . $email, true, now()->addMinutes(15));
+        $resetToken = $this->createTemporaryToken('password_reset_verified', $email, $this->passwordResetTokenTtlMinutes());
 
         return [
             'success' => true,
             'data' => [
                 'verified' => true,
                 'reset_token' => $resetToken,
-                'expires_at' => now()->addMinutes(15)->toISOString(),
+                'expires_at' => now()->addMinutes($this->passwordResetTokenTtlMinutes())->toISOString(),
             ],
             'status' => 200,
         ];
@@ -243,9 +256,18 @@ class AuthService
     /**
      * Complete password reset
      */
-    public function resetPassword(string $email, string $password): array
+    public function resetPassword(string $email, string $password, ?string $resetToken = null): array
     {
-        if (!Cache::get('password_reset_verified:' . $email)) {
+        $isVerified = false;
+        if (!empty($resetToken)) {
+            $isVerified = $this->verifyTemporaryToken('password_reset_verified', $resetToken, $email);
+        }
+        if (!$isVerified) {
+            // Backward compatibility with previous email-bound cache key.
+            $isVerified = (bool) Cache::get('password_reset_verified:' . $email);
+        }
+
+        if (!$isVerified) {
             return [
                 'success' => false,
                 'error' => ['code' => 'RESET_EXPIRED', 'message' => 'Reset session expired.'],
@@ -276,6 +298,36 @@ class AuthService
     }
 
     /**
+     * Create and persist a short-lived verification token linked to an email.
+     */
+    protected function createTemporaryToken(string $namespace, string $email, int $ttlMinutes): string
+    {
+        $token = Str::random(64);
+        Cache::put($namespace . ':token:' . $token, $email, now()->addMinutes($ttlMinutes));
+        Cache::put($namespace . ':email:' . $email, true, now()->addMinutes($ttlMinutes));
+
+        return $token;
+    }
+
+    /**
+     * Validate a short-lived verification token and consume it.
+     */
+    protected function verifyTemporaryToken(string $namespace, string $token, string $email): bool
+    {
+        $tokenCacheKey = $namespace . ':token:' . $token;
+        $cachedEmail = Cache::get($tokenCacheKey);
+
+        if ($cachedEmail !== $email) {
+            return false;
+        }
+
+        Cache::forget($tokenCacheKey);
+        Cache::forget($namespace . ':email:' . $email);
+
+        return true;
+    }
+
+    /**
      * Setup MFA for user
      */
     public function setupMFA(Request $request): array
@@ -285,7 +337,7 @@ class AuthService
             return ['success' => false, 'error' => ['code' => 'UNAUTHORIZED', 'message' => 'User not authenticated'], 'status' => 401];
         }
 
-        $method = $request->getMethod();
+        $method = (string) $request->input('method');
         $secret = null;
         $backupCodes = [];
 
@@ -301,11 +353,16 @@ class AuthService
             'secret' => $secret,
             'backup_codes' => $backupCodes,
             'created_at' => now()->toISOString(),
-        ], now()->addMinutes(30));
+        ], now()->addMinutes($this->mfaSetupTtlMinutes()));
 
         return [
             'success' => true,
-            'data' => ['method' => $method, 'secret' => $secret, 'backupCodes' => $backupCodes],
+            'data' => [
+                'method' => $method,
+                'secret' => $secret,
+                'backup_codes' => $backupCodes,
+                'expires_in' => $this->mfaSetupTtlMinutes() * 60,
+            ],
             'status' => 200,
         ];
     }
@@ -337,7 +394,7 @@ class AuthService
 
         return [
             'success' => true,
-            'data' => ['verified' => true, 'backupCodes' => $pendingSetup['backup_codes']],
+            'data' => ['verified' => true, 'backup_codes' => $pendingSetup['backup_codes']],
             'status' => 200,
         ];
     }
@@ -350,6 +407,10 @@ class AuthService
         $user = $request->user();
         if (!$user) {
             return ['success' => false, 'error' => ['code' => 'UNAUTHORIZED', 'message' => 'User not authenticated'], 'status' => 401];
+        }
+
+        if (!Hash::check((string) $request->input('password'), $user->password)) {
+            return ['success' => false, 'error' => ['code' => 'INVALID_PASSWORD', 'message' => 'Invalid password.'], 'status' => 401];
         }
 
         $user->update([
@@ -375,9 +436,9 @@ class AuthService
         return [
             'success' => true,
             'data' => [
-                'isEnabled' => $user->two_factor_enabled ?? false,
+                'is_enabled' => $user->two_factor_enabled ?? false,
                 'method' => $user->two_factor_method ?? null,
-                'isVerified' => $user->two_factor_verified_at !== null,
+                'is_verified' => $user->two_factor_verified_at !== null,
             ],
             'status' => 200,
         ];
@@ -397,17 +458,19 @@ class AuthService
         $currentTokenId = $request->user()->currentAccessToken()->id;
 
         $sessions = $tokens->map(function ($token) use ($currentTokenId) {
+            $deviceInfo = $this->extractDeviceInfo($token->user_agent ?? '');
             return [
                 'id' => $token->id,
-                'deviceId' => $token->id,
-                'deviceInfo' => $this->extractDeviceInfo($token->user_agent ?? ''),
-                'ipAddress' => $token->ip_address ?? 'Unknown',
-                'userAgent' => $token->user_agent ?? 'Unknown',
-                'createdAt' => $token->created_at->toISOString(),
-                'lastActivityAt' => ($token->last_used_at ?? $token->created_at)->toISOString(),
-                'expiresAt' => now()->addMinutes(20)->toISOString(),
-                'isActive' => $token->id === $currentTokenId,
-                'isCurrent' => $token->id === $currentTokenId,
+                'device_id' => $token->id,
+                'device_info' => $deviceInfo['device_type'],
+                'platform' => $deviceInfo['platform'],
+                'ip_address' => $token->ip_address ?? 'Unknown',
+                'user_agent' => $token->user_agent ?? 'Unknown',
+                'created_at' => $token->created_at->toISOString(),
+                'last_activity_at' => ($token->last_used_at ?? $token->created_at)->toISOString(),
+                'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
+                'is_active' => $token->id === $currentTokenId,
+                'is_current' => $token->id === $currentTokenId,
             ];
         });
 
@@ -430,9 +493,12 @@ class AuthService
             return ['success' => false, 'error' => ['code' => 'CANNOT_TERMINATE_CURRENT', 'message' => 'Cannot terminate current session'], 'status' => 400];
         }
 
-        $user->tokens()->where('id', $sessionId)->delete();
+        $deleted = $user->tokens()->where('id', $sessionId)->delete();
+        if ($deleted === 0) {
+            return ['success' => false, 'error' => ['code' => 'SESSION_NOT_FOUND', 'message' => 'Session not found.'], 'status' => 404];
+        }
 
-        return ['success' => true, 'message' => 'Session terminated.', 'status' => 200];
+        return ['success' => true, 'message' => 'Session terminated successfully.', 'status' => 200];
     }
 
     /**
@@ -449,7 +515,7 @@ class AuthService
         
         $user->tokens()->where('id', '!=', $currentTokenId)->where('name', 'auth_coco_token')->delete();
 
-        return ['success' => true, 'message' => 'All other sessions terminated.', 'status' => 200];
+        return ['success' => true, 'message' => 'All other sessions terminated successfully.', 'status' => 200];
     }
 
     /**
@@ -471,8 +537,8 @@ class AuthService
                 'id' => $token->id,
                 'type' => 'login',
                 'description' => 'Login from ' . $this->extractDeviceInfo($token->user_agent ?? '')['platform'],
-                'ipAddress' => $token->ip_address ?? 'Unknown',
-                'deviceInfo' => $token->user_agent ?? 'Unknown',
+                'ip_address' => $token->ip_address ?? 'Unknown',
+                'device_info' => $token->user_agent ?? 'Unknown',
                 'timestamp' => ($token->last_used_at ?? $token->created_at)->toISOString(),
                 'status' => 'success',
             ];
@@ -486,14 +552,16 @@ class AuthService
      */
     public function getLockoutStatus(Request $request): array
     {
-        $key = 'login_attempts:' . $request->ip();
+        $email = strtolower((string) $request->query('email', ''));
+        $key = $this->rateLimitKey('login_attempts', $request, $email);
+        $loginMaxAttempts = (int) config('coco.auth.login_max_attempts', 5);
         
         return [
             'success' => true,
             'data' => [
-                'isLocked' => RateLimiter::tooManyAttempts($key, 5),
-                'remainingSeconds' => RateLimiter::availableIn($key),
-                'attemptsRemaining' => max(0, 5 - RateLimiter::attempts($key)),
+                'is_locked' => RateLimiter::tooManyAttempts($key, $loginMaxAttempts),
+                'remaining_seconds' => RateLimiter::availableIn($key),
+                'attempts_remaining' => max(0, $loginMaxAttempts - RateLimiter::attempts($key)),
             ],
             'status' => 200,
         ];
@@ -504,7 +572,7 @@ class AuthService
      */
     protected function extractDeviceInfo(string $userAgent): array
     {
-        $type = preg_match('/(Mobile|Tablet|Android|iPhone|iPad|iPod)/i', $userAgent) ? 'mobile' : 'desktop';
+        $type = preg_match('/(Mobile|Tablet|Android|iPhone|iPad|iPod)/i', $userAgent) ? 'Mobile/Tablet Device' : 'Desktop Device';
         
         $os = 'Unknown';
         if (preg_match('/Windows/i', $userAgent)) $os = 'Windows';
@@ -512,6 +580,37 @@ class AuthService
         elseif (preg_match('/Android/i', $userAgent)) $os = 'Android';
         elseif (preg_match('/iOS|iPhone|iPad|iPod/i', $userAgent)) $os = 'iOS';
 
-        return ['deviceType' => $type, 'platform' => $os, 'browserName' => 'Unknown', 'osName' => $os];
+        return ['device_type' => $type, 'platform' => $os];
+    }
+
+    protected function authTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.token_ttl_minutes', 20);
+    }
+
+    protected function passwordResetTokenTtlMinutes(): int
+    {
+        return (int) config('coco.auth.password_reset_ttl_minutes', 15);
+    }
+
+    protected function passwordResetMaxAttempts(): int
+    {
+        return (int) config('coco.auth.password_reset_max_attempts', 3);
+    }
+
+    protected function mfaSetupTtlMinutes(): int
+    {
+        return (int) config('coco.auth.mfa_setup_ttl_minutes', 30);
+    }
+
+    protected function rateLimitDecaySeconds(): int
+    {
+        return (int) config('coco.auth.rate_limit_decay_seconds', 3600);
+    }
+
+    protected function rateLimitKey(string $action, Request $request, ?string $identifier = null): string
+    {
+        $suffix = $identifier ?: $request->ip();
+        return sprintf('%s:%s|%s', $action, strtolower((string) $suffix), $request->ip());
     }
 }
