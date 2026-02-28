@@ -103,4 +103,12 @@ class User extends Authenticatable
     {
         return $this->member && $this->member->organization_id === $organizationId;
     }
+
+    public function saveboxes()
+    {
+        $model_exists = class_exists(config('coco.save_box.model', \Codizium\SaveBox\Models\SaveBox::class));
+        if (!$model_exists) return null;
+        $model = config('coco.save_box.model', \Codizium\SaveBox\Models\SaveBox::class);
+        return $this->hasMany($model, 'user_id', 'id');
+    }
 }

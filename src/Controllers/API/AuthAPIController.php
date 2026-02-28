@@ -250,6 +250,10 @@ class AuthAPIController extends BaseController
                 'organization_id' => $validated['organization_id'] ?? null,
             ]);
 
+            if(class_exists("\Codizium\SaveBox\Models\SaveBox")) {
+                $user->assignRole('member'); // Default role for new users
+            }
+
             // Assign roles
             // if (!empty($validated['roles'])) {
             //     $roles = is_array($validated['roles']) ? $validated['roles'] : [$validated['roles']];

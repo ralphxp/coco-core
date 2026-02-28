@@ -1,6 +1,7 @@
 <?php
 
 use Codizium\Core\Controllers\API\AuthAPIController;
+use Codizium\Core\Controllers\API\ReferralAPIController;
 use Codizium\Core\Controllers\API\PermissionAPIController;
 use Codizium\Core\Controllers\API\RoleAPIController;
 // use Codizium\Core\Http\Controllers\Api\AuthController;
@@ -40,19 +41,14 @@ Route::prefix('')->group(function () {
         ]);
     });
 
+    // Referral routes (public)
+    Route::post('/referral/validate', [ReferralAPIController::class, 'validate']);
+    Route::post('/referral/apply', [ReferralAPIController::class, 'apply']);
+
     // Check app URL availability (for organization creation)
     Route::post('/organizations/check-app-url', [\Codizium\Core\Controllers\API\OrganizationAPIController::class, 'checkAppUrlAvailability']);
 });
 
-// Protected routes
-// Route::prefix('v1')->middleware('guest')->group(function () {
-//         Route::prefix('core')
-//         ->name('core-api.')
-//         ->group(function () {
-//         Route::resource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
-//         });
-//     });
-// Route::get('settings', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
 
 Route::prefix('/core')
     ->middleware([
@@ -89,6 +85,12 @@ Route::middleware(['auth:sanctum'])
         Route::get('auth/me', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'me'])->name('api.me');
         Route::post('broadcasting/auth', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'broadcastAuth'])->name('api.broadcasting.auth');
         Route::post('push-tokens', [\Codizium\Core\Controllers\API\PushTokenAPIController::class, 'store'])->name('api.push-tokens.store');
+        
+        // Referral routes (protected)
+        Route::get('/referral/code', [ReferralAPIController::class, 'getReferralCode']);
+        Route::get('/referral/stats', [ReferralAPIController::class, 'getStats']);
+        Route::get('/referrals', [ReferralAPIController::class, 'index']);
+        Route::post('/referral/complete', [ReferralAPIController::class, 'complete']);
         
         // MFA routes
         Route::prefix('auth/mfa')->name('auth.mfa.')->group(function () {

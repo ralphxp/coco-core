@@ -10,6 +10,7 @@ use Codizium\Core\Middlewares\EnsureKycVerified;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Support\FeatureRegistry;
 use Codizium\Core\Services\AuthService;
+use Codizium\Core\Services\ReferralService;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -32,6 +33,9 @@ class CoreServiceProvider extends ServiceProvider
             return new Core;
         });
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
+        $this->app->bind(ReferralService::class, function () {
+            return new ReferralService();
+        });
 
         require_once __DIR__ . "/../Helpers/functions.php";
         
@@ -42,6 +46,14 @@ class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(
             __DIR__ . '/../../config/coco.php',
             'coco'
+        );
+        $this->mergeConfigFrom(
+            __DIR__ . '/../../config/firebase.php',
+            'firebase'
+        );
+        $this->mergeConfigFrom(
+            __DIR__ . '/../../config/referral.php',
+            'codizium.referral'
         );
         View::share('organization', app(Organization::class));
         $this->configureSanctumForBlade();
@@ -64,6 +76,12 @@ class CoreServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../../config/coco.php' => config_path('coco.php'),
         ], 'coco-config');
+        $this->publishes([
+            __DIR__ . '/../../config/firebase.php' => config_path('firebase.php'),
+        ], 'coco-firebase');
+        $this->publishes([
+            __DIR__ . '/../../config/referral.php' => config_path('referral.php'),
+        ], 'coco-referral');
         $this->publishes([
             __DIR__ . '/../../config/reverb.php' => config_path('reverb.php'),
         ], 'coco-reverb');
@@ -226,6 +244,7 @@ class CoreServiceProvider extends ServiceProvider
     protected function registerEventListeners(): void
     {
         Event::listen(AuthActivityChanged::class, LogAuthActivityListener::class);
+        Event::listen('*', \Codizium\Core\Listeners\PublishRealtimeEventListener::class);
     }
 
     public function seed_roles()
