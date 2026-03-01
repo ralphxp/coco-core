@@ -32,7 +32,12 @@ class User extends Authenticatable
         'username',
         'phone',
         'organization_id',
-        'meta_info'
+        'meta_info',
+        'fcm_token',
+        'fcm_platform',
+        'meta_info',
+        'state',
+        'state_comment',
     ];
 
     

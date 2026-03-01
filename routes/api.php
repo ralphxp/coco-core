@@ -80,6 +80,7 @@ Route::resource('features', \Codizium\Core\Controllers\API\FeatureAPIController:
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
+        Route::post('/device-token', [AuthAPIController::class, 'updateDeviceToken']);
         Route::post('auth/logout', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'logout'])->name('api.logout');
         Route::post('auth/refresh', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'refresh'])->name('api.refresh');
         Route::get('auth/me', [\Codizium\Core\Controllers\API\AuthAPIController::class, 'me'])->name('api.me');

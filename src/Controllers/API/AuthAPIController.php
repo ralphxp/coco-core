@@ -552,6 +552,21 @@ class AuthAPIController extends BaseController
         return $this->serviceResponse($result, 'Logged out successfully');
     }
 
+    public function updateDeviceToken(Request $request)
+{
+    $request->validate([
+        'token'    => 'required|string',
+        'platform' => 'required|in:ios,android',
+    ]);
+
+    $request->user()->update([
+        'fcm_token'    => $request->token,
+        'fcm_platform' => $request->platform,
+    ]);
+
+    return $this->response->success($request->user(), 'Device token updated successfully');
+}
+
     /**
      * Get current authenticated user
      */

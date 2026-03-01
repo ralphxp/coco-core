@@ -2,6 +2,7 @@
 
 namespace Codizium\Core\Jobs;
 
+use Codizium\Core\Models\Organization;
 use Codizium\Core\Models\RealtimeEventOutbox;
 use Codizium\Core\Services\FirestoreRealtimePublisher;
 use Illuminate\Bus\Queueable;
@@ -44,7 +45,7 @@ class PublishRealtimeEventJob implements ShouldQueue
 
         $payload = $record->payload ?? [];
         $payload['event'] = $record->event;
-        $payload['organization_id'] = $record->organization_id;
+        $payload['organization_id'] = $record->organization_id ?? app(Organization::class)?->id;
         $payload['target_user_id'] = $record->target_user_id;
         $payload['at'] = $payload['at'] ?? $record->created_at?->toISOString();
 

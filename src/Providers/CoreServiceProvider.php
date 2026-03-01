@@ -10,6 +10,7 @@ use Codizium\Core\Middlewares\EnsureKycVerified;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Support\FeatureRegistry;
 use Codizium\Core\Services\AuthService;
+use Codizium\Core\Services\FirestoreRealtimePublisher;
 use Codizium\Core\Services\ReferralService;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -35,6 +36,11 @@ class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
         $this->app->bind(ReferralService::class, function () {
             return new ReferralService();
+        });
+
+        // Register Firestore publisher as singleton
+        $this->app->singleton(FirestoreRealtimePublisher::class, function () {
+            return new FirestoreRealtimePublisher();
         });
 
         require_once __DIR__ . "/../Helpers/functions.php";

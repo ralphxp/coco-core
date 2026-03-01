@@ -4,11 +4,13 @@ namespace Codizium\Core\Jobs;
 
 use Codizium\Core\Mail\DepositNotificationMailable;
 use Codizium\Core\Models\User;
+use Codizium\Core\Services\FcmNotificationService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class SendDepositNotificationJob implements ShouldQueue
@@ -59,6 +61,9 @@ class SendDepositNotificationJob implements ShouldQueue
             return;
         }
 
+        // Send push notification first
+        $this->sendPushNotification($user);
+
         $mailable = new DepositNotificationMailable(
             $user->name ?? 'Customer',
             $this->amount,
@@ -71,6 +76,46 @@ class SendDepositNotificationJob implements ShouldQueue
         $email = app()->environment('production')?$user->email:'raphapanchi@gmail.com';
 
         Mail::to($email)->queue($mailable);
+    }
+
+    /**
+     * Send push notification to user.
+     */
+    protected function sendPushNotification(User $user): void
+    {
+        try {
+            if (empty($user->fcm_token)) {
+                Log::info('No FCM token found for deposit notification', [
+                    'user_id' => $this->userId,
+                    'transaction_id' => $this->transactionId
+                ]);
+                return;
+            }
+
+            $fcm = new FcmNotificationService();
+            $fcm->sendToDevice(
+                $user->fcm_token,
+                'Deposit Received',
+                'Your account has been credited with ₦' . number_format($this->amount, 2),
+                [
+                    'type' => 'deposit',
+                    'transaction_id' => $this->transactionId,
+                    'amount' => (string) $this->amount,
+                    'new_balance' => (string) $this->newBalance
+                ]
+            );
+
+            Log::info('Deposit push notification sent', [
+                'user_id' => $this->userId,
+                'transaction_id' => $this->transactionId
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Failed to send deposit push notification', [
+                'user_id' => $this->userId,
+                'transaction_id' => $this->transactionId,
+                'error' => $e->getMessage()
+            ]);
+        }
     }
 
     /**
