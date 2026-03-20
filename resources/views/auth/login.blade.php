@@ -4,7 +4,7 @@
 
 @section('content')
     <h1>Sign in</h1>
-    <p class="sub">Access your Coco Core account.</p>
+    <p class="sub">Access your account.</p>
 
     <form method="POST" action="{{ route('core.auth.login.submit') }}">
         @csrf

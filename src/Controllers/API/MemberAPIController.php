@@ -14,11 +14,13 @@ use Codizium\Core\Requests\CreateMemberRequest;
 use Codizium\Core\Requests\SubmitKycRequest;
 use Codizium\Core\Requests\UpdateKycRequest;
 use Codizium\Core\Resources\MemberResource;
+use Codizium\Core\Scopes\OrganizationScope;
 use Codizium\Core\Services\MemberService;
 use Codizium\Finance\Services\AccountService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Auth;
 
 class MemberAPIController extends BaseController
 {
@@ -39,8 +41,104 @@ class MemberAPIController extends BaseController
 
     public function index(Organization $org, Request $request)
     {
-        $members = $this->memberService->all();
-        return $this->response->success(MemberResource::collection($members)->toArray($request), "Members retrieved successfully");
+        // Ensure we scope to the requested organization even if container org binding differs.
+        $members = Member::query()
+            ->withoutGlobalScope(OrganizationScope::class)
+            ->where('organization_id', $org->id)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // Return a plain list to keep mobile clients simple (no nested `data.data` wrappers).
+        $payload = $members->map(function ($member) {
+            return [
+                'id' => $member->id,
+                'organization_id' => $member->organization_id,
+                'first_name' => $member->first_name,
+                'last_name' => $member->last_name,
+                'email' => $member->email,
+                'phone_number' => $member->phone_number,
+            ];
+        })->values();
+
+        return $this->response->success($payload, "Members retrieved successfully");
+    }
+
+    /**
+     * Update current user's member profile
+     */
+    public function updateMyProfile(Request $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+            
+            if (!$user) {
+                return $this->response->unauthorized('User not authenticated');
+            }
+
+            $member = $user->member;
+            
+            if (!$member) {
+                return $this->response->error('Member profile not found', 404, 'MEMBER_NOT_FOUND');
+            }
+
+            $validated = $request->validate([
+                'first_name' => 'sometimes|string|max:255',
+                'last_name' => 'sometimes|string|max:255',
+                'phone_number' => 'sometimes|string|max:20',
+                'date_of_birth' => 'sometimes|date',
+                'address' => 'sometimes|string|max:500',
+                'city' => 'sometimes|string|max:255',
+                'state' => 'sometimes|string|max:255',
+                'country' => 'sometimes|string|max:255',
+                'postal_code' => 'sometimes|string|max:20',
+            ]);
+
+            $member->update($validated);
+
+            return $this->response->success(
+                new MemberResource($member),
+                'Member profile updated successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to update member profile: ' . $e->getMessage(),
+                500,
+                'MEMBER_PROFILE_UPDATE_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    public function organizationMembers(Request $request)
+    {
+        $organizationId = $request->input('organization_id')
+            ?? Auth::user()?->organization_id
+            ?? Auth::user()?->member?->organization_id
+            ?? (app()->bound(Organization::class) ? app(Organization::class)->id : null);
+
+        if (!$organizationId) {
+            return $this->response->error('Organization is required', 422, 'ORGANIZATION_REQUIRED');
+        }
+
+        $members = Member::query()
+            ->withoutGlobalScope(OrganizationScope::class)
+            ->where('organization_id', $organizationId)
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        $payload = $members->map(function ($member) {
+            return [
+                'id' => $member->id,
+                'organization_id' => $member->organization_id,
+                'first_name' => $member->first_name,
+                'last_name' => $member->last_name,
+                'email' => $member->email,
+                'phone_number' => $member->phone_number,
+            ];
+        })->values();
+
+        return $this->response->success($payload, "Members retrieved successfully");
     }
 
 

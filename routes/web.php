@@ -6,11 +6,14 @@ use Codizium\Core\Controllers\Web\CoreWebController;
 use Codizium\Core\Controllers\Web\FeatureWebController;
 use Codizium\Core\Controllers\Web\MemberWebController;
 use Codizium\Core\Controllers\Web\OrganizationCreationController;
+use Codizium\Core\Controllers\Web\ProfileController;
 use Illuminate\Support\Facades\Route;
 
 $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
 
-Route::view('/', 'codizium-core::pages.landing.saas')->name('core.home');
+Route::view('/', 'home')->name('core.home');
+
+Route::resource('me', ProfileController::class)->middleware(['auth', 'web']);
 
 Route::name('core.auth.')
     ->prefix("{$corePrefix}/auth")

@@ -5,6 +5,7 @@ namespace Codizium\Core\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
 use Codizium\Core\Traits\BelongsToOrganization;
+use Codizium\Core\Traits\HasArtifact;
 use Codizium\Core\Traits\HasAttachment;
 use Codizium\Core\Traits\HasCuid;
 use Codizium\Core\Traits\HasStatus;
@@ -18,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable, HasCuid, HasRoles, HasPermissions, HasApiTokens, HasAttachment, BelongsToOrganization, HasStatus;
+    use HasFactory, Notifiable, HasCuid, HasRoles, HasPermissions, HasApiTokens, HasAttachment, BelongsToOrganization, HasStatus, HasArtifact;
 
     /**
      * The attributes that are mass assignable.

@@ -133,6 +133,9 @@ Route::middleware(['auth:sanctum'])
                 Route::post('lookup/username', [\Codizium\Core\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
 
                 // member routes
+                Route::get('members', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'organizationMembers'])->name('members.organization');
+        Route::put('members/my-profile', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'updateMyProfile'])->name('members.my-profile.update');
+                Route::get('members/{org}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'index'])->name('members.index');
                 // Route::resource('members', \Codizium\Core\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
                 // Roles

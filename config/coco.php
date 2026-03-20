@@ -2,6 +2,7 @@
 
 return [
     'name' => 'Core',
+    'theme' => 'nobleui',
 
     // Web Route Prefix
     'route_prefix' => env('CORE_ROUTE_PREFIX', 'core'),

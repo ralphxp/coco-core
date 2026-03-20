@@ -2,6 +2,7 @@
 
 namespace Codizium\Core\Controllers\API;
 
+use Codizium\Core\Controllers\BaseController;
 use Codizium\Core\Models\User;
 use Codizium\Core\Services\ReferralService;
 use Codizium\Core\Resources\ReferralResource;
@@ -97,23 +98,23 @@ class ReferralAPIController extends BaseController
      * Validate a referral code (public endpoint)
      * POST /api/referral/validate
      */
-    public function validate(Request $request): JsonResponse
-    {
-        $request->validate([
-            'referral_code' => 'required|string|max:20'
-        ]);
+    // public function validate(Request $request)
+    // {
+    //     $request->validate([
+    //         'referral_code' => 'required|string|max:20'
+    //     ]);
 
-        $code = $request->input('referral_code');
-        $isValid = $this->referralService->validateReferralCode($code);
+    //     $code = $request->input('referral_code');
+    //     $isValid = $this->referralService->validateReferralCode($code);
 
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'valid' => $isValid,
-                'referral_code' => $code
-            ]
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'data' => [
+    //             'valid' => $isValid,
+    //             'referral_code' => $code
+    //         ]
+    //     ]);
+    // }
 
     /**
      * Apply a referral code during registration

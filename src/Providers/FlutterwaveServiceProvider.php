@@ -47,7 +47,7 @@ class FlutterwaveServiceProvider extends ServiceProvider
         );
 
         // Also register the concrete class directly for convenience
-        $this->app->alias(FlutterwaveManagerInterface::class, 'flutterwave');
+        // $this->app->alias(FlutterwaveManagerInterface::class, 'flutterwave');
     }
 
     /**

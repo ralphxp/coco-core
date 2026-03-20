@@ -106,6 +106,7 @@ class OrganizationMiddleware
 
         $request->attributes->set('organization', $organization);
         Config::set('app.name', $organization->name);
+        \View::share('organization', $organization);
         app()->instance(Organization::class, $organization);
         config(['tenancy.organization' => $organization]);
         // dd($organization->hasFeature('finance'));

@@ -595,6 +595,41 @@ class AuthAPIController extends BaseController
     }
 
     /**
+     * Update current authenticated user profile
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        try {
+            $user = $request->user();
+
+            if (!$user) {
+                return $this->response->unauthorized('User not authenticated');
+            }
+
+            $validated = $request->validate([
+                'name' => 'sometimes|string|max:255',
+            ]);
+
+            if (!empty($validated['name'])) {
+                $user->update(['name' => $validated['name']]);
+            }
+
+            return $this->response->success(
+                (new UserResource($user))->toArray($request),
+                'User profile updated successfully'
+            );
+        } catch (\Exception $e) {
+            return $this->response->error(
+                'Failed to update user profile: ' . $e->getMessage(),
+                500,
+                'USER_PROFILE_UPDATE_ERROR',
+                [],
+                $e
+            );
+        }
+    }
+
+    /**
      * Refresh authentication token
      */
     public function refresh(Request $request): JsonResponse
