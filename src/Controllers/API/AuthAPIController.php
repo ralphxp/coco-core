@@ -338,7 +338,8 @@ class AuthAPIController extends BaseController
                 );
             }
 
-
+            $data['first_name'] = $validated['first_name'];
+            $data['last_name'] = $validated['last_name'];
             $member = $this->memberService->create($data);
 
             if ($request->hasFile('avatar')) {
