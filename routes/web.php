@@ -1,5 +1,6 @@
 <?php
 
+use Codizium\Core\Controllers\Edu\DashboardController;
 use Codizium\Core\Controllers\Web\AccessControlWebController;
 use Codizium\Core\Controllers\Web\AuthWebController;
 use Codizium\Core\Controllers\Web\CoreWebController;
@@ -11,9 +12,14 @@ use Illuminate\Support\Facades\Route;
 
 $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
 
-Route::view('/', 'home')->name('core.home');
 
-Route::resource('me', ProfileController::class)->middleware(['auth', 'web']);
+Route::middleware(['auth', 'web'])
+    ->group(function () {
+        Route::view('/', 'home')->name('core.home');
+        Route::get('/home', [DashboardController::class, 'index'])->name('home');
+
+        Route::resource('me', ProfileController::class);
+    });
 
 Route::name('core.auth.')
     ->prefix("{$corePrefix}/auth")
@@ -92,18 +98,18 @@ Route::middleware(['auth', 'throttle:codizium_core'])
         Route::name('management.')
             ->prefix('management')
             ->group(function () {
-                Route::view('/', 'codizium-core::pages.management.index')->name('index');
-                Route::view('settings', 'codizium-core::pages.management.index')->name('settings');
-                Route::view('artifacts', 'codizium-core::pages.management.index')->name('artifacts');
-                Route::view('features', 'codizium-core::pages.management.index')->name('features');
-                Route::view('admin', 'codizium-core::pages.management.index#admin')->name('admin');
-                Route::view('analytics', 'codizium-core::pages.management.index')->name('analytics');
-            });
+            Route::view('/', 'codizium-core::pages.management.index')->name('index');
+            Route::view('settings', 'codizium-core::pages.management.index')->name('settings');
+            Route::view('artifacts', 'codizium-core::pages.management.index')->name('artifacts');
+            Route::view('features', 'codizium-core::pages.management.index')->name('features');
+            Route::view('admin', 'codizium-core::pages.management.index#admin')->name('admin');
+            Route::view('analytics', 'codizium-core::pages.management.index')->name('analytics');
+        });
 
         // Route::name('members')
         // ->group(function(){
-
+    
         // });         
     });
 
-include __DIR__.'/websocket.php';
+include __DIR__ . '/websocket.php';

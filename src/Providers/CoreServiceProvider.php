@@ -30,6 +30,9 @@ class CoreServiceProvider extends ServiceProvider
 {
     public function register()
     {
+        $this->app->register(PaystackServiceProvider::class);
+        $this->app->register(FlutterwaveServiceProvider::class);
+
         $this->app->bind("codizium-core", function () {
             return new Core;
         });
