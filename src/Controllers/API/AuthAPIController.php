@@ -335,7 +335,7 @@ class AuthAPIController extends BaseController
         } catch (\Exception $e) {
             Log::error('Registration failed', ['error' => $e->getMessage()]);
             return $this->response->error(
-                'Failed to complete registration: ' . $e->getMessage(),
+                'Failed to complete registration ',
                 500,
                 'REGISTRATION_ERROR',
                 [],
