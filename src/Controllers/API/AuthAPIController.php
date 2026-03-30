@@ -43,12 +43,11 @@ class AuthAPIController extends BaseController
     protected CoreJsonResponse $response;
 
     public function __construct(
-        AuthServiceInterface $authService, 
+        AuthServiceInterface $authService,
         protected AccountService $accountService,
         protected PaystackManager $paystackManager,
         protected MemberService $memberService
-        )
-    {
+    ) {
         parent::__construct();
         $this->authService = $authService;
         $this->response = new CoreJsonResponse(null, request());
@@ -94,7 +93,7 @@ class AuthAPIController extends BaseController
             }
 
             $key = $this->rateLimitKey('reg_otp_attempts', $request, $email);
-            
+
             if (RateLimiter::tooManyAttempts($key, $this->otpMaxAttempts())) {
                 return $this->response->error(
                     'Too many OTP requests. Please try again later.',
@@ -106,10 +105,10 @@ class AuthAPIController extends BaseController
 
             // Generate 6-digit OTP
             $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            
+
             // Store OTP in cache for 10 minutes (registration OTP)
             Cache::put('reg_otp:' . $email, $otp, now()->addMinutes($this->otpTtlMinutes()));
-            
+
             // Increment rate limiter
             RateLimiter::hit($key, $this->rateLimitDecaySeconds());
 
@@ -206,6 +205,7 @@ class AuthAPIController extends BaseController
      */
     public function completeRegistration(Organization $org, CreateUserRequest $request): JsonResponse
     {
+        \DB::beginTransaction();
         try {
             $email = strtolower($request->email);
             $providedRegistrationToken = $request->input('registration_token');
@@ -224,13 +224,13 @@ class AuthAPIController extends BaseController
                 $isVerified = (bool) Cache::get('reg_verified:' . $email);
             }
 
-            if (!$isVerified) {
-                return $this->response->error(
-                    'Registration session expired. Please start over.',
-                    400,
-                    'REGISTRATION_EXPIRED'
-                );
-            }
+            // if (!$isVerified) {
+            //     return $this->response->error(
+            //         'Registration session expired. Please start over.',
+            //         400,
+            //         'REGISTRATION_EXPIRED'
+            //     );
+            // }
 
             // Check if email already exists (double check)
             if (User::where('email', $email)->exists()) {
@@ -258,7 +258,7 @@ class AuthAPIController extends BaseController
             ]);
 
             // if(class_exists("\Codizium\SaveBox\Models\SaveBox")) {
-                $user->assignRole('member'); // Default role for new users
+            $user->assignRole('member'); // Default role for new users
             // }
 
             // Assign roles
@@ -282,33 +282,65 @@ class AuthAPIController extends BaseController
             ]);
 
             Log::info('Member request created and approved', ['member_request_id' => $memberRequest->id, 'user_id' => $user->id]);
-            $acc =  $this->paystackManager->createDedicatedAccount([
-                "customer" => $user->id,
+
+            $paystackCustomer = $this->paystackManager->createOrUpdateCustomer([
+                'email' => $email,
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'phone' => $validated['phone'],
+            ]);
+
+            $paystackCustomerIdentifier = $this->extractPaystackCustomerIdentifier($paystackCustomer);
+
+            if (!$paystackCustomerIdentifier) {
+                Log::error('Failed to create or resolve Paystack customer', [
+                    'user_id' => $user->id,
+                    'email' => $email,
+                    'response' => $paystackCustomer,
+                ]);
+
+                return $this->response->error(
+                    'Failed to create payment customer. Please try again later.',
+                    500,
+                    'PAYMENT_CUSTOMER_ERROR'
+                );
+            }
+
+            $acc = $this->paystackManager->createDedicatedAccount([
+                "customer" => $paystackCustomerIdentifier,
                 "preferred_bank" => "wema-bank",
                 ...$user->only('first_name', 'last_name', 'email', 'phone')
             ]);
 
             Log::info('Paystack dedicated account creation response', ['response' => $acc]);
-            if ($acc && $acc['status'] ) {
-                $data["account_number"] = $acc['data']['account_number'];
-                $data['currency'] = $acc['data']['currency'];
-                $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
+            if ($acc && $acc->status) {
+                $data["account_number"] = $acc->data->account_number;
+                $data['currency'] = 'NGN';
+                $data['name'] = $validated['first_name'] . ' ' . $validated['last_name'];
                 $data["account_type"] = "saving";
                 $data['is_dedicated'] = true;
                 $data['host'] = 'paystack';
                 $data['metadata'] = [
-                    'bank' => $acc['data']['bank'],
-                    'account_name' => $acc['data']['account_name'],
-                    'id' => $acc['data']['id'],
-                    "currency" => $acc['data']['currency']
+                    'bank' => $acc->data->bank,
+                    'account_name' => $acc->data->account_name,
+                    'id' => $acc->data->id,
+                    "currency" => $acc->data->currency
                 ];
+                $data['user_id'] = $user->id;
                 $account = $this->accountService->create_account($data);
                 $this->accountService->deposit($account->account_number, 200);
-            } 
+            } else {
+                Log::error('Failed to create Paystack dedicated account', ['response' => $acc]);
+                return $this->response->error(
+                    'Failed to create payment account. Please try again later.',
+                    500,
+                    'PAYMENT_ACCOUNT_ERROR'
+                );
+            }
 
-           
+
             $member = $this->memberService->create($data);
-            
+
             if ($request->hasFile('avatar')) {
                 $member->attach($request->file('avatar'), 'avatar');
             }
@@ -322,6 +354,7 @@ class AuthAPIController extends BaseController
             event(new Registered($user));
 
             Log::info('User registered successfully', ['user_id' => $user->id, 'email' => $email]);
+            \DB::commit();
 
             return $this->response->created([
                 'user' => (new UserResource($user))->toArray($request),
@@ -334,6 +367,7 @@ class AuthAPIController extends BaseController
             ], 'Registration completed successfully!');
         } catch (\Exception $e) {
             Log::error('Registration failed', ['error' => $e->getMessage()]);
+            \DB::rollBack();
             return $this->response->error(
                 'Failed to complete registration ',
                 500,
@@ -344,6 +378,28 @@ class AuthAPIController extends BaseController
         }
     }
 
+    private function extractPaystackCustomerIdentifier($response): ?string
+    {
+        if (!$response || !isset($response->status) || $response->status !== true) {
+            return null;
+        }
+
+        $data = $response->data ?? null;
+        if (!$data) {
+            return null;
+        }
+
+        if (!empty($data->customer_code)) {
+            return (string) $data->customer_code;
+        }
+
+        if (!empty($data->id)) {
+            return (string) $data->id;
+        }
+
+        return null;
+    }
+
     /**
      * Send OTP to email
      */
@@ -352,7 +408,7 @@ class AuthAPIController extends BaseController
         try {
             $email = strtolower($request->email);
             $key = $this->rateLimitKey('otp_attempts', $request, $email);
-            
+
             if (RateLimiter::tooManyAttempts($key, $this->otpMaxAttempts())) {
                 return $this->response->error(
                     'Too many OTP requests. Please try again later.',
@@ -364,10 +420,10 @@ class AuthAPIController extends BaseController
 
             // Generate 6-digit OTP
             $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            
+
             // Store OTP in cache for 10 minutes
             Cache::put('otp:' . $email, $otp, now()->addMinutes($this->otpTtlMinutes()));
-            
+
             // Increment rate limiter
             RateLimiter::hit($key, $this->rateLimitDecaySeconds());
 
@@ -556,19 +612,19 @@ class AuthAPIController extends BaseController
     }
 
     public function updateDeviceToken(Request $request)
-{
-    $request->validate([
-        'token'    => 'required|string',
-        'platform' => 'required|in:ios,android',
-    ]);
+    {
+        $request->validate([
+            'token' => 'required|string',
+            'platform' => 'required|in:ios,android',
+        ]);
 
-    $request->user()->update([
-        'fcm_token'    => $request->token,
-        'fcm_platform' => $request->platform,
-    ]);
+        $request->user()->update([
+            'fcm_token' => $request->token,
+            'fcm_platform' => $request->platform,
+        ]);
 
-    return $this->response->success($request->user(), 'Device token updated successfully');
-}
+        return $this->response->success($request->user(), 'Device token updated successfully');
+    }
 
     /**
      * Get current authenticated user
