@@ -2,9 +2,8 @@
 
 namespace Codizium\Core\Controllers\API;
 
-use Codizium\Core\Events\AuthActivityChanged;
-use Codizium\Core\Events\CoreEntityChanged;
 use Codizium\Core\Interfaces\AuthServiceInterface;
+use Codizium\Core\Managers\PaystackManager;
 use Codizium\Core\Requests\LoginRequest;
 use Codizium\Core\Requests\DisableMfaRequest;
 use Codizium\Core\Requests\InitiateRegistrationRequest;
@@ -24,6 +23,8 @@ use Codizium\Core\Jobs\SendOtpJob;
 use Codizium\Core\Jobs\SendLoginNotificationJob;
 use Codizium\Core\Models\MemberRequest;
 use Codizium\Core\Resources\UserResource;
+use Codizium\Core\Services\MemberService;
+use Codizium\Finance\Services\AccountService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -40,7 +41,12 @@ class AuthAPIController extends BaseController
     protected AuthServiceInterface $authService;
     protected CoreJsonResponse $response;
 
-    public function __construct(AuthServiceInterface $authService)
+    public function __construct(
+        AuthServiceInterface $authService, 
+        protected AccountService $accountService,
+        protected PaystackManager $paystackManager,
+        protected MemberService $memberService
+        )
     {
         parent::__construct();
         $this->authService = $authService;
@@ -250,9 +256,9 @@ class AuthAPIController extends BaseController
                 'organization_id' => $validated['organization_id'] ?? null,
             ]);
 
-            if(class_exists("\Codizium\SaveBox\Models\SaveBox")) {
+            // if(class_exists("\Codizium\SaveBox\Models\SaveBox")) {
                 $user->assignRole('member'); // Default role for new users
-            }
+            // }
 
             // Assign roles
             // if (!empty($validated['roles'])) {
@@ -273,20 +279,38 @@ class AuthAPIController extends BaseController
                 'status' => 'pending',
             ]);
 
-            event(new CoreEntityChanged('member_request', 'created', [
-                'id' => $memberRequest->id,
-                'organization_id' => $memberRequest->organization_id,
-                'name' => trim($memberRequest->first_name.' '.$memberRequest->last_name),
-                'email' => $memberRequest->email,
-                'phone' => $memberRequest->phone_number,
-                'status' => $memberRequest->status,
-                'meta' => [
-                    'user_id' => $user->id,
-                ],
-                'created_at' => optional($memberRequest->created_at)->toISOString(),
-                'updated_at' => optional($memberRequest->updated_at)->toISOString(),
-            ]));
+            (new MemberService)->create_with_user($user);
+            $acc =  $this->paystackManager->createDedicatedAccount([
+                "customer" => $user->id,
+                "preferred_bank" => "wema-bank",
+                ...$user->only('first_name', 'last_name', 'email', 'phone')
+            ]);
 
+            if ($acc && $acc['status'] ) {
+                $data["account_number"] = $acc['data']['account_number'];
+                $data['currency'] = $acc['data']['currency'];
+                $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
+                $data["account_type"] = "saving";
+                $data['is_dedicated'] = true;
+                $data['host'] = 'paystack';
+                $data['metadata'] = [
+                    'bank' => $acc['data']['bank'],
+                    'account_name' => $acc['data']['account_name'],
+                    'id' => $acc['data']['id'],
+                    "currency" => $acc['data']['currency']
+                ];
+                $account = $this->accountService->create_account($data);
+                $this->accountService->deposit($account->account_number, 200);
+            } 
+
+            // $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata']));
+            
+            $member = $this->memberService->create($data);
+            $member->account = $account;
+            
+            if ($request->hasFile('avatar')) {
+                $member->attach($request->file('avatar'), 'avatar');
+            }
             // Create auth token
             $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -297,17 +321,6 @@ class AuthAPIController extends BaseController
             event(new Registered($user));
 
             Log::info('User registered successfully', ['user_id' => $user->id, 'email' => $email]);
-
-            event(new AuthActivityChanged('register', [
-                'source' => 'api',
-                'guard' => 'sanctum',
-                'organization_id' => $user->organization_id,
-                'user_id' => $user->id,
-                'user_name' => $user->name,
-                'user_email' => $user->email,
-                'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]));
 
             return $this->response->created([
                 'user' => (new UserResource($user))->toArray($request),
@@ -503,17 +516,6 @@ class AuthAPIController extends BaseController
                 now()->toISOString(),
                 $user->name ?? $user->first_name
             )->onQueue('default');
-
-            event(new AuthActivityChanged('login', [
-                'source' => 'api',
-                'guard' => 'sanctum',
-                'organization_id' => $user->organization_id,
-                'user_id' => $user->id,
-                'user_name' => $user->name,
-                'user_email' => $user->email,
-                'ip' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]));
 
             return $this->response->success([
                 'user' => (new UserResource($user))->toArray($request),
