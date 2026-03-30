@@ -15,7 +15,7 @@ class InitiateRegistrationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => 'required|email|lowercase|unique:' . User::class . ',email',
+            'email' => 'required|lowercase|unique:' . User::class . ',email',
         ];
     }
 }
