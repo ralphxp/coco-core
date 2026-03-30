@@ -4,6 +4,7 @@ namespace Codizium\Core\Controllers\API;
 
 use Codizium\Core\Interfaces\AuthServiceInterface;
 use Codizium\Core\Managers\PaystackManager;
+use Codizium\Core\Models\Organization;
 use Codizium\Core\Requests\LoginRequest;
 use Codizium\Core\Requests\DisableMfaRequest;
 use Codizium\Core\Requests\InitiateRegistrationRequest;
@@ -203,7 +204,7 @@ class AuthAPIController extends BaseController
     /**
      * Complete registration - create user and member request
      */
-    public function completeRegistration(CreateUserRequest $request): JsonResponse
+    public function completeRegistration(Organization $org, CreateUserRequest $request): JsonResponse
     {
         try {
             $email = strtolower($request->email);
@@ -253,7 +254,7 @@ class AuthAPIController extends BaseController
                 'phone' => $validated['phone'],
                 'password' => Hash::make($validated['password']),
                 'meta_info' => $validated['meta_info'] ?? null,
-                'organization_id' => $validated['organization_id'] ?? null,
+                'organization_id' => $org->id,
             ]);
 
             // if(class_exists("\Codizium\SaveBox\Models\SaveBox")) {
@@ -269,23 +270,25 @@ class AuthAPIController extends BaseController
             // }
 
             // Create member request
+            Log::info('Creating member request for new user', ['user_id' => $user->id, 'email' => $email]);
             $memberRequest = MemberRequest::create([
                 'user_id' => $user->id,
-                'organization_id' => $validated['organization_id'] ?? $user->organization_id,
+                'organization_id' => $org->id,
                 'first_name' => $validated['first_name'],
                 'last_name' => $validated['last_name'],
                 'email' => $email,
                 'phone_number' => $validated['phone'],
-                'status' => 'pending',
+                'status' => 'approved',
             ]);
 
-            (new MemberService)->create_with_user($user);
+            Log::info('Member request created and approved', ['member_request_id' => $memberRequest->id, 'user_id' => $user->id]);
             $acc =  $this->paystackManager->createDedicatedAccount([
                 "customer" => $user->id,
                 "preferred_bank" => "wema-bank",
                 ...$user->only('first_name', 'last_name', 'email', 'phone')
             ]);
 
+            Log::info('Paystack dedicated account creation response', ['response' => $acc]);
             if ($acc && $acc['status'] ) {
                 $data["account_number"] = $acc['data']['account_number'];
                 $data['currency'] = $acc['data']['currency'];
@@ -303,10 +306,8 @@ class AuthAPIController extends BaseController
                 $this->accountService->deposit($account->account_number, 200);
             } 
 
-            // $data = array_intersect_key($data, array_flip(['account_number', 'currency', 'name', 'account_type', 'metadata']));
-            
+           
             $member = $this->memberService->create($data);
-            $member->account = $account;
             
             if ($request->hasFile('avatar')) {
                 $member->attach($request->file('avatar'), 'avatar');
