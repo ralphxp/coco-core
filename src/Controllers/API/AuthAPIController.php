@@ -224,13 +224,13 @@ class AuthAPIController extends BaseController
                 $isVerified = (bool) Cache::get('reg_verified:' . $email);
             }
 
-            // if (!$isVerified) {
-            //     return $this->response->error(
-            //         'Registration session expired. Please start over.',
-            //         400,
-            //         'REGISTRATION_EXPIRED'
-            //     );
-            // }
+            if (!$isVerified) {
+                return $this->response->error(
+                    'Registration session expired. Please start over.',
+                    400,
+                    'REGISTRATION_EXPIRED'
+                );
+            }
 
             // Check if email already exists (double check)
             if (User::where('email', $email)->exists()) {
