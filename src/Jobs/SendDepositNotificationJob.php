@@ -93,15 +93,20 @@ class SendDepositNotificationJob implements ShouldQueue
             }
 
             $fcm = new FcmNotificationService();
+            $senderName = $user->name ?? 'Swapp';
+            $amount = '₦' . number_format($this->amount, 2);
+            $body = "You have receive {$amount} from {$senderName} for deposit";
+
             $fcm->sendToDevice(
                 $user->fcm_token,
                 'Deposit Received',
-                'Your account has been credited with ₦' . number_format($this->amount, 2),
+                $body,
                 [
                     'type' => 'deposit',
                     'transaction_id' => $this->transactionId,
                     'amount' => (string) $this->amount,
-                    'new_balance' => (string) $this->newBalance
+                    'new_balance' => (string) $this->newBalance,
+                    'sender_name' => $senderName,
                 ]
             );
 
