@@ -327,6 +327,7 @@ class AuthAPIController extends BaseController
                     "currency" => $acc->data->currency
                 ];
                 $data['user_id'] = $user->id;
+                $data['bank_name'] = $acc->data->bank;
                 $account = $this->accountService->create_account($data);
                 $this->accountService->deposit($account->account_number, 200);
             } else {
