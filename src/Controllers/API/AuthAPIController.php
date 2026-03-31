@@ -328,7 +328,9 @@ class AuthAPIController extends BaseController
                 ];
                 $data['user_id'] = $user->id;
                 $data['bank_name'] = $acc->data->bank;
+                $data['is_dedicated'] = true;
                 $account = $this->accountService->create_account($data);
+
                 $this->accountService->deposit($account->account_number, 200);
             } else {
                 Log::error('Failed to create Paystack dedicated account', ['response' => $acc]);
