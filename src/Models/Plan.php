@@ -37,7 +37,7 @@ class Plan extends Model
         'description' => 'string',
         'type' => 'string',
         'validity' => 'string',
-        'price' => 'decimal',
+        'price' => 'decimal:2',
         'discount_rate' => 'decimal:2',
         'discount_amount' => 'decimal:2',
         'features' => 'array',

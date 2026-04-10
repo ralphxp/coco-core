@@ -8,6 +8,7 @@ use Codizium\Core\Traits\HasAttachment;
 use Codizium\Core\Traits\HasCuid;
 use Codizium\Core\Traits\HasFeatures;
 use Codizium\Core\Traits\HasStatus;
+use Codizium\Core\Traits\HasSubscription;
 use Codizium\Finance\Models\{
     Deposit,
     Ledger,
@@ -32,6 +33,7 @@ class Organization extends Model
         HasAttachment,
         HasFeatures,
         HasArtifact,
+        HasSubscription,
         HasStatus;
     protected $table = 'i_organizations';
     protected $connection = 'mysql';
@@ -109,26 +111,26 @@ class Organization extends Model
     /**
      * Get all subscriptions for this organization
      */
-    public function subscriptions()
-    {
-        return $this->hasMany(\Codizium\Core\Models\Subscription::class, 'organization_id', 'id');
-    }
+    // public function subscriptions()
+    // {
+    //     return $this->hasMany(\Codizium\Core\Models\Subscription::class, 'organization_id', 'id');
+    // }
 
     /**
      * Get the active subscription for this organization
      */
-    public function activeSubscription()
-    {
-        return $this->subscriptions()->active()->first();
-    }
+    // public function activeSubscription()
+    // {
+    //     return $this->subscriptions()->active()->first();
+    // }
 
-    /**
-     * Get all subscription payments for this organization
-     */
-    public function subscriptionPayments()
-    {
-        return $this->hasMany(\Codizium\Core\Models\SubscriptionPayment::class, 'organization_id', 'id');
-    }
+    // /**
+    //  * Get all subscription payments for this organization
+    //  */
+    // public function subscriptionPayments()
+    // {
+    //     return $this->hasMany(\Codizium\Core\Models\SubscriptionPayment::class, 'organization_id', 'id');
+    // }
 
     /**
      * Get successful subscription payments for this organization

@@ -1,4 +1,4 @@
-<?php 
+<?php
 namespace Codizium\Core\Controllers\API;
 
 use Codizium\Core\Controllers\BaseController;
@@ -19,7 +19,7 @@ class OrganizationAPIController extends BaseController
         parent::__construct();
         $this->orgService = $orgService;
         $this->response = new CoreJsonResponse(null, request());
-        
+
         // $this->middleware("auth:sanctum")->except(['store']);
     }
 
@@ -29,9 +29,11 @@ class OrganizationAPIController extends BaseController
             $orgs = $this->orgService->all();
 
             // Load active subscriptions for each organization
-            $orgs->load(['subscriptions' => function ($query) {
-                $query->active()->with('plan');
-            }]);
+            $orgs->load([
+                'subscriptions' => function ($query) {
+                    $query->active()->with('plan');
+                }
+            ]);
 
             // Add active subscription info to each organization
             $orgs->each(function ($org) {
@@ -57,9 +59,11 @@ class OrganizationAPIController extends BaseController
             $org = $this->orgService->find($id);
 
             // Load active subscription with plan
-            $org->load(['subscriptions' => function ($query) {
-                $query->active()->with('plan');
-            }]);
+            $org->load([
+                'subscriptions' => function ($query) {
+                    $query->active()->with('plan');
+                }
+            ]);
 
             $activeSubscription = $org->activeSubscription();
             $org->active_subscription = $activeSubscription;
@@ -75,7 +79,7 @@ class OrganizationAPIController extends BaseController
         try {
             $org = $this->orgService->create($request->all());
 
-            if($request->hasFile('logo')) {
+            if ($request->hasFile('logo')) {
                 $org->attach($request->file('logo'), 'logo');
             }
 
@@ -100,7 +104,7 @@ class OrganizationAPIController extends BaseController
         try {
             $org = $this->orgService->update($id, $request->all());
 
-            if($request->hasFile('logo')) {
+            if ($request->hasFile('logo')) {
                 $org->detach('logo');
                 $org->attach($request->file('logo'), 'logo');
             }
@@ -146,7 +150,7 @@ class OrganizationAPIController extends BaseController
     {
         try {
             $org = $this->orgService->find($id);
-            
+
             // Calculate some basic statistics
             $stats = [
                 'total_users' => $org->users()->count(),
@@ -166,6 +170,8 @@ class OrganizationAPIController extends BaseController
         }
     }
 
+    
+
     /**
      * Check if app_url is available
      */
@@ -176,9 +182,8 @@ class OrganizationAPIController extends BaseController
                 'app_url' => 'required|string|max:50|regex:/^[a-z][a-z0-9-]*$/',
             ]);
 
-            $appUrl = $request->app_url;
+            $appUrl = strtolower($request->app_url);
 
-            // Check if app_url already exists in meta_info
             $exists = \Codizium\Core\Models\Organization::where('meta_info->app_url', $appUrl)
                 ->orWhere('website', 'like', '%' . $appUrl . '%')
                 ->exists();

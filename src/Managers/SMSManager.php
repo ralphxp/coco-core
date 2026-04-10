@@ -1,4 +1,4 @@
-<?php
+a<?php
 namespace Codizium\Core\Managers;
 
 use Codizium\Core\Helpers\CurlHelper;

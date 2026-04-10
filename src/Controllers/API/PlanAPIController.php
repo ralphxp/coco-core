@@ -3,6 +3,7 @@
 namespace Codizium\Core\Controllers\API;
 
 use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Events\CoreEntityChanged;
 use Codizium\Core\Helpers\CoreJsonResponse;
 use Codizium\Core\Models\Plan;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,43 @@ class PlanAPIController extends BaseController
     {
         parent::__construct();
         $this->response = new CoreJsonResponse(null, request());
+    }
+
+    protected function normalizedPayload(Request $request): array
+    {
+        $payload = $request->except(['_method', '_token']);
+
+        if (array_key_exists('features', $payload) && $payload['features'] === '') {
+            $payload['features'] = [];
+        }
+
+        if (array_key_exists('meta_data', $payload) && $payload['meta_data'] === '') {
+            $payload['meta_data'] = null;
+        }
+
+        return $payload;
+    }
+
+    protected function planPayload(Plan $plan): array
+    {
+        $actor = auth()->user();
+
+        return [
+            'id' => $plan->id,
+            'organization_id' => $actor?->organization_id,
+            'name' => $plan->name,
+            'description' => $plan->description,
+            'type' => $plan->type,
+            'validity' => $plan->validity,
+            'price' => (float) $plan->price,
+            'discount_rate' => (float) $plan->discount_rate,
+            'discount_amount' => (float) $plan->discount_amount,
+            'features' => $plan->features ?? [],
+            'meta_data' => $plan->meta_data,
+            'status' => $plan->status,
+            'created_at' => optional($plan->created_at)?->toISOString(),
+            'updated_at' => optional($plan->updated_at)?->toISOString(),
+        ];
     }
 
     /**
@@ -58,7 +96,9 @@ class PlanAPIController extends BaseController
     public function store(Request $request): JsonResponse
     {
         try {
-            $validator = Validator::make($request->all(), [
+            $payload = $this->normalizedPayload($request);
+
+            $validator = Validator::make($payload, [
                 'name' => 'required|string|max:255',
                 'description' => 'nullable|string',
                 'type' => 'nullable|string',
@@ -75,7 +115,9 @@ class PlanAPIController extends BaseController
                 return $this->response->validationError($validator->errors()->toArray());
             }
 
-            $plan = Plan::create($request->all());
+            $plan = Plan::create($validator->validated());
+            $plan = $plan->fresh();
+            event(new CoreEntityChanged('plan', 'created', $this->planPayload($plan)));
 
             return $this->response->created($plan, "Plan created successfully");
         } catch (\Exception $e) {
@@ -109,8 +151,11 @@ class PlanAPIController extends BaseController
     {
         try {
             $plan = Plan::findOrFail($id);
+            $previous = $this->planPayload($plan);
 
-            $validator = Validator::make($request->all(), [
+            $payload = $this->normalizedPayload($request);
+
+            $validator = Validator::make($payload, [
                 'name' => 'sometimes|required|string|max:255',
                 'description' => 'nullable|string',
                 'type' => 'nullable|string',
@@ -127,7 +172,13 @@ class PlanAPIController extends BaseController
                 return $this->response->validationError($validator->errors()->toArray());
             }
 
-            $plan->update($request->all());
+            $plan->update($validator->validated());
+            $plan = $plan->fresh();
+
+            $current = $this->planPayload($plan);
+            $current['previous_status'] = $previous['status'] ?? null;
+            $current['previous_name'] = $previous['name'] ?? null;
+            event(new CoreEntityChanged('plan', 'updated', $current));
 
             return $this->response->success($plan, "Plan updated successfully");
         } catch (\Exception $e) {
@@ -148,6 +199,7 @@ class PlanAPIController extends BaseController
     {
         try {
             $plan = Plan::findOrFail($id);
+            $payload = $this->planPayload($plan);
 
             // Check if plan has active subscriptions
             if ($plan->activeSubscriptions()->exists()) {
@@ -159,6 +211,7 @@ class PlanAPIController extends BaseController
             }
 
             $plan->delete();
+            event(new CoreEntityChanged('plan', 'deleted', $payload));
 
             return $this->response->success(null, "Plan deleted successfully");
         } catch (\Exception $e) {

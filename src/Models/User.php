@@ -27,7 +27,7 @@ class User extends Authenticatable
         HasPermissions,
         HasApiTokens,
         HasAttachment,
-        BelongsToOrganization,
+        // BelongsToOrganization,
         HasStatus,
         HasArtifact,
         HasAuthenticalKeys;
@@ -128,5 +128,10 @@ class User extends Authenticatable
             return null;
         $model = config('coco.save_box.model', \Codizium\SaveBox\Models\SaveBox::class);
         return $this->hasMany($model, 'user_id', 'id');
+    }
+
+    public function hasOrganization()
+    {
+        return $this->organization()->exists();
     }
 }

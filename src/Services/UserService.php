@@ -1,6 +1,6 @@
 <?php
 namespace Codizium\Core\Services;
-use App\Models\User;
+use Codizium\Core\Models\User;
 
 class UserService
 {
@@ -12,10 +12,10 @@ class UserService
     public function create(array $data, bool $withMmber = false)
     {
         $data['password'] = bcrypt($data['password'] ?? 'password');
-        $data['username'] = $data['username'] ?? strtolower($data['first_name'] . '.' . $data['last_name']).'1234';
-        $data['name'] = $data['first_name'] . ' ' . $data['last_name'];
+        $data['username'] = $data['username'] ?? strtolower($data['first_name'] . '.' . $data['last_name']) . '1234';
+        $data['name'] ??= $data['first_name'] . ' ' . $data['last_name'];
         $user = User::create($data);
-        if($withMmber) {
+        if ($withMmber) {
             $this->memberService->create([
                 ...$data,
                 'user_id' => $user->id,
@@ -43,7 +43,7 @@ class UserService
     }
     public function find($id)
     {
-        $user = User::findOrFail($id);   
+        $user = User::findOrFail($id);
         return $user;
     }
 

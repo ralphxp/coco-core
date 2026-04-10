@@ -512,7 +512,7 @@ class PaystackManager
         while ($attempts < $maxRetries) {
             try {
                 // Set timeout for the request
-                $this->curl->setTimeout($timeout);
+                $this->curl->setOption(CURLOPT_TIMEOUT, $timeout);
 
                 $result = $this->initializePayment($data);
 

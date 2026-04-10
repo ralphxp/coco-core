@@ -24,13 +24,6 @@ class OrganizationMiddleware
         $schemeHost = $request->getSchemeAndHttpHost();
         $uri = $request->getRequestUri();
 
-        // if (in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
-        //     \Log::info('Development environment detected, skipping organization resolution.');
-        //     return $next($request);
-        // }
-
-
-
         // Ensure we're on central DB to query organizations
         if (DB::getDefaultConnection() !== 'mysql') {
             DB::purge('mysql');
@@ -40,7 +33,9 @@ class OrganizationMiddleware
         $organization = Organization::where('website', $host)
             ->orWhere('website', $schemeHost)
             ->orWhere('website', $uri)
-            ->orWhere('is_default', true)
+            ->first();
+
+        $organization ??= Organization::where('is_default', true)
             ->first();
 
         if (!$organization) {
@@ -58,6 +53,8 @@ class OrganizationMiddleware
             }
             abort(404, "$schemeHost, not found or registered");
         }
+        // dd($organization?->name, $host, $schemeHost, $uri);
+
 
         if (
             $organization->database_connection &&

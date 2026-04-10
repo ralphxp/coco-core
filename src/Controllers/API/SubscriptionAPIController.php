@@ -7,6 +7,7 @@ use Codizium\Core\Helpers\CoreJsonResponse;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Models\Plan;
 use Codizium\Core\Models\Subscription;
+use Codizium\Core\Services\SubscriptionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,11 +16,22 @@ use Illuminate\Support\Facades\Validator;
 class SubscriptionAPIController extends BaseController
 {
     protected CoreJsonResponse $response;
+    protected SubscriptionService $subscriptionService;
 
-    public function __construct()
+    public function __construct(SubscriptionService $subscriptionService)
     {
         parent::__construct();
         $this->response = new CoreJsonResponse(null, request());
+        $this->subscriptionService = $subscriptionService;
+    }
+
+    protected function resolvePlanAmount(Plan $plan): float
+    {
+        $basePrice = (float) $plan->price;
+        $discountRate = (float) ($plan->discount_rate ?? 0);
+        $discountAmount = (float) ($plan->discount_amount ?? 0);
+
+        return max($basePrice - (($basePrice * $discountRate) / 100) - $discountAmount, 0);
     }
 
     /**
@@ -68,7 +80,12 @@ class SubscriptionAPIController extends BaseController
             $validator = Validator::make($request->all(), [
                 'organization_id' => 'required|exists:i_organizations,id',
                 'plan_id' => 'required|exists:core_plans,id',
-                'billing_cycle' => 'nullable|string|in:monthly,yearly',
+                'billing_cycle' => 'nullable|string|in:monthly,termly,yearly',
+                'payment_method' => 'nullable|string|in:paystack',
+                'payment_provider' => 'nullable|string|in:paystack',
+                'currency' => 'nullable|string|max:10',
+                'initialize_payment' => 'nullable|boolean',
+                'callback_url' => 'nullable|url',
                 'meta_data' => 'nullable|array'
             ]);
 
@@ -95,21 +112,51 @@ class SubscriptionAPIController extends BaseController
             // Calculate end date based on plan validity
             $startDate = now();
             $endDate = $this->calculateEndDate($startDate, $plan->validity);
+            $amount = $this->resolvePlanAmount($plan);
+            $shouldInitializePayment = $request->boolean('initialize_payment');
 
             $subscription = Subscription::create([
                 'organization_id' => $request->organization_id,
                 'plan_id' => $request->plan_id,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
-                'status' => 'active',
-                'price' => $plan->price,
+                'status' => $shouldInitializePayment ? 'pending' : 'active',
+                'price' => $amount,
                 'billing_cycle' => $request->billing_cycle ?? 'monthly',
                 'meta_data' => $request->meta_data ?? []
             ]);
 
+            $responsePayload = $subscription->load(['organization', 'plan']);
+
+            if ($shouldInitializePayment) {
+                $payment = $this->subscriptionService->createPayment($subscription, [
+                    'method' => $request->payment_method ?? 'paystack',
+                    'provider' => $request->payment_provider ?? 'paystack',
+                    'amount' => $amount,
+                    'currency' => $request->currency ?? 'NGN',
+                    'billing_cycle' => $request->billing_cycle ?? 'monthly',
+                    'status' => 'pending',
+                ]);
+
+                $paymentInitialization = $this->subscriptionService->processPayment($subscription, $payment, [
+                    'callback_url' => $request->callback_url,
+                ]);
+
+                $responsePayload = [
+                    'subscription' => $responsePayload,
+                    'payment' => $payment->fresh(),
+                    'payment_initialization' => $paymentInitialization['data'] ?? $paymentInitialization,
+                ];
+            }
+
             DB::commit();
 
-            return $this->response->created($subscription->load(['organization', 'plan']), "Subscription created successfully");
+            return $this->response->created(
+                $responsePayload,
+                $shouldInitializePayment
+                    ? "Subscription created. Continue with payment."
+                    : "Subscription created successfully"
+            );
         } catch (\Exception $e) {
             DB::rollBack();
             return $this->response->error(
@@ -145,7 +192,7 @@ class SubscriptionAPIController extends BaseController
 
             $validator = Validator::make($request->all(), [
                 'plan_id' => 'sometimes|required|exists:core_plans,id',
-                'billing_cycle' => 'nullable|string|in:monthly,yearly',
+                'billing_cycle' => 'nullable|string|in:monthly,termly,yearly',
                 'meta_data' => 'nullable|array'
             ]);
 
@@ -310,10 +357,15 @@ class SubscriptionAPIController extends BaseController
             return null; // Unlimited
         }
 
-        // Parse validity like "30 days", "1 year", etc.
-        if (preg_match('/(\d+)\s*(day|month|year)s?/', $validity, $matches)) {
+        // Parse validity like "30 days", "1 month", "1 term", or "1 year".
+        if (preg_match('/(\d+)\s*(day|month|term|year)s?/', $validity, $matches)) {
             $amount = $matches[1];
             $unit = $matches[2];
+
+            if ($unit === 'term') {
+                // Treat one academic term as three calendar months.
+                return $startDate->copy()->addMonths($amount * 3);
+            }
 
             return $startDate->copy()->add($amount, $unit);
         }

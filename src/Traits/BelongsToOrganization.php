@@ -32,4 +32,9 @@ trait BelongsToOrganization
     {
         return $this->belongsTo(Organization::class, $this->organization_field, 'id');
     }
+
+    public function hasOrganization()
+    {
+        return $this->organization()->exists();
+    }
 }

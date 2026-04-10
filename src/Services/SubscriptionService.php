@@ -2,16 +2,21 @@
 
 namespace Codizium\Core\Services;
 
+use Codizium\Core\Managers\PaystackManager;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Models\Plan;
 use Codizium\Core\Models\Subscription;
 use Codizium\Core\Models\SubscriptionHistory;
 use Codizium\Core\Models\SubscriptionPayment;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 
 class SubscriptionService
 {
+    public function __construct(
+        protected PaystackManager $paystackManager
+    ) {
+    }
+
     /**
      * Create a new subscription for an organization.
      */
@@ -124,28 +129,29 @@ class SubscriptionService
      */
     public function processPayment(Subscription $subscription, SubscriptionPayment $payment, array $paymentData = []): array
     {
-        $paystackSecretKey = config('services.paystack.secret_key');
-
-        if (!$paystackSecretKey) {
+        if (!env('PAYSTACK_SECRET_KEY')) {
             throw new \Exception('Paystack secret key not configured');
         }
 
-        // Example Paystack API call
-        $response = Http::withToken($paystackSecretKey)
-            ->post('https://api.paystack.co/transaction/initialize', [
-                'email' => $subscription->organization->email,
-                'amount' => $payment->amount * 100, // Paystack expects amount in kobo
-                'reference' => $payment->payment_reference,
-                'callback_url' => config('app.url') . '/api/core/payments/callback',
-                'metadata' => [
-                    'subscription_id' => $subscription->id,
-                    'organization_id' => $subscription->organization_id,
-                    'payment_id' => $payment->id,
-                ]
-            ]);
+        $callbackUrl = $paymentData['callback_url']
+            ?? (function_exists('route') && \Route::has('platform-manager.subscriptions.callback')
+                ? route('platform-manager.subscriptions.callback')
+                : config('app.url') . '/api/' . trim(config('coco.api_prefix', 'v1'), '/') . '/core/payments/callback');
 
-        if ($response->successful()) {
-            $data = $response->json();
+        $response = $this->paystackManager->initializePaymentWithRetry([
+            'email' => $subscription->organization->email,
+            'amount' => (int) round($payment->amount * 100),
+            'reference' => $payment->payment_reference,
+            'callback_url' => $callbackUrl,
+            'metadata' => [
+                'subscription_id' => $subscription->id,
+                'organization_id' => $subscription->organization_id,
+                'payment_id' => $payment->id,
+            ],
+        ]);
+
+        if ($response && isset($response->status) && $response->status === true) {
+            $data = json_decode(json_encode($response), true);
 
             // Update payment with gateway response
             $payment->update([
@@ -160,9 +166,12 @@ class SubscriptionService
         }
 
         // Mark payment as failed
-        $payment->markAsFailed('Payment initialization failed: ' . $response->body());
+        $errorMessage = is_object($response)
+            ? ($response->message ?? 'Payment initialization failed')
+            : 'Payment initialization failed';
+        $payment->markAsFailed($errorMessage);
 
-        throw new \Exception('Payment initialization failed: ' . $response->body());
+        throw new \Exception($errorMessage);
     }
 
     /**
@@ -192,16 +201,12 @@ class SubscriptionService
      */
     public function handlePaymentCallback(array $paymentData): bool
     {
-        // Verify payment with Paystack
-        $paystackSecretKey = config('services.paystack.secret_key');
+        $response = $this->paystackManager->verifyTransaction($paymentData['reference']);
 
-        $response = Http::withToken($paystackSecretKey)
-            ->get('https://api.paystack.co/transaction/verify/' . $paymentData['reference']);
+        if ($response && isset($response->status) && $response->status === true) {
+            $data = json_decode(json_encode($response), true);
 
-        if ($response->successful()) {
-            $data = $response->json();
-
-            if ($data['data']['status'] === 'success') {
+            if (($data['data']['status'] ?? null) === 'success') {
                 // Find the payment record
                 $payment = SubscriptionPayment::where('payment_reference', $paymentData['reference'])->first();
 
@@ -225,7 +230,7 @@ class SubscriptionService
                 // Payment failed
                 $payment = SubscriptionPayment::where('payment_reference', $paymentData['reference'])->first();
                 if ($payment) {
-                    $payment->markAsFailed('Payment verification failed');
+                    $payment->markAsFailed($data['message'] ?? 'Payment verification failed');
                 }
             }
         }
@@ -242,10 +247,15 @@ class SubscriptionService
             return null; // Unlimited
         }
 
-        // Parse validity like "30 days", "1 year", etc.
-        if (preg_match('/(\d+)\s*(day|month|year)s?/', $validity, $matches)) {
+        // Parse validity like "30 days", "1 month", "1 term", or "1 year".
+        if (preg_match('/(\d+)\s*(day|month|term|year)s?/', $validity, $matches)) {
             $amount = $matches[1];
             $unit = $matches[2];
+
+            if ($unit === 'term') {
+                // Treat one academic term as three calendar months.
+                return $startDate->copy()->addMonths($amount * 3);
+            }
 
             return $startDate->copy()->add($amount, $unit);
         }

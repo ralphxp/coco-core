@@ -4,6 +4,7 @@ namespace Codizium\Core\Controllers\Web;
 
 use Codizium\Core\Controllers\BaseController;
 use Codizium\Core\Events\AuthActivityChanged;
+use Codizium\Core\Models\Organization;
 use Codizium\Core\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,7 @@ class AuthWebController extends BaseController
         return view('codizium-core::auth.login');
     }
 
-    public function login(Request $request): RedirectResponse
+    public function login(Organization$org, Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
@@ -30,10 +31,12 @@ class AuthWebController extends BaseController
             'remember' => ['nullable', 'boolean'],
         ]);
 
-        if (!Auth::attempt([
-            'email' => strtolower($validated['email']),
-            'password' => $validated['password'],
-        ], $request->boolean('remember'))) {
+        if (
+            !Auth::attempt([
+                'email' => strtolower($validated['email']),
+                'password' => $validated['password'],
+            ], $request->boolean('remember'))
+        ) {
             return back()->withErrors([
                 'email' => __('These credentials do not match our records.'),
             ])->withInput($request->only('email', 'remember'));

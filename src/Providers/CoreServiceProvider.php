@@ -47,7 +47,7 @@ class CoreServiceProvider extends ServiceProvider
         });
 
         require_once __DIR__ . "/../Helpers/functions.php";
-        
+
     }
 
     public function boot()
@@ -76,7 +76,7 @@ class CoreServiceProvider extends ServiceProvider
             });
 
         // Register API routes
-        Route::prefix('api/'.config('coco.api_prefix', 'v1'))
+        Route::prefix('api/' . config('coco.api_prefix', 'v1'))
             ->middleware($this->apiRouteMiddleware())
             ->group(function () {
                 $this->loadRoutesFrom(__DIR__ . '/../../routes/api.php');
@@ -95,8 +95,8 @@ class CoreServiceProvider extends ServiceProvider
             __DIR__ . '/../../config/reverb.php' => config_path('reverb.php'),
         ], 'coco-reverb');
 
-        RateLimiter::for('codizium_core', function(Request $request){
-            return $request->user()?
+        RateLimiter::for('codizium_core', function (Request $request) {
+            return $request->user() ?
                 Limit::perMinute(config('coco.rate_limit_time', 20))->by($request->ip)
                 :
                 Limit::perMinute(5)->by($request->id);
@@ -131,7 +131,8 @@ class CoreServiceProvider extends ServiceProvider
         $this->registerMenu();
     }
 
-    protected function registerMenu(){
+    protected function registerMenu()
+    {
         \Core::registerSideMenu([
             [
                 'label' => 'Core',
@@ -248,6 +249,13 @@ class CoreServiceProvider extends ServiceProvider
                 ? (bool) $target->hasPermissionTo($permission)
                 : false;
         });
+
+        Blade::if('hasOrganization', function ($user = null): bool {
+            $target = $user ?? auth()->user();
+            return is_object($target) && method_exists($target, 'hasOrganization')
+                ? (bool) $target->hasOrganization()
+                : false;
+        });
     }
 
     protected function registerEventListeners(): void
@@ -304,7 +312,7 @@ class CoreServiceProvider extends ServiceProvider
         foreach ($definitions as $featureKey => $definition) {
             $items = array_keys((array) ($definition['subfeatures'] ?? []));
             foreach ($items as $item) {
-                $subfeatures[] = FeatureRegistry::normalizeKey($featureKey.'.'.$item);
+                $subfeatures[] = FeatureRegistry::normalizeKey($featureKey . '.' . $item);
             }
         }
 
