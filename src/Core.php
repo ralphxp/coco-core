@@ -4,9 +4,20 @@ namespace Codizium\Core;
 
 use App\Models\User;
 use Codizium\Core\Models\Organization;
+use Codizium\Core\Managers\CoreModuleManager;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
+use Illimi\Academics\Facades\IllimiAcademics as Academics;
+use Illimi\Attendance\Facades\IllimiAttendance as Attendance;
+use Illimi\Communication\Facades\IllimiCommunication as Communication;
+use Illimi\Fees\Facades\IllimiFees as Fees;
+use Illimi\Gradebook\Facades\IllimiGradebook as Gradebook;
+use Illimi\Health\Facades\IllimiHealth as Health;
+use Illimi\IllimiPlatformManager\Facades\IllimiPlatformManager as PlatformManager;
+use Illimi\Operations\Facades\IllimiOperations as Operations;
+use Illimi\Staff\Facades\IllimiStaff as Staff;
+use Illimi\Students\Facade\IllimiStudents as Students;
 use Spatie\Permission\Models\Role;
 
 class Core
@@ -17,6 +28,16 @@ class Core
      * @var array
      */
     protected $sideMenu = [];
+
+    public function moduleManager(): CoreModuleManager
+    {
+        return new CoreModuleManager();
+    }
+
+    public function menu(): array
+    {
+        return $this->moduleManager()->sideMenu();
+    }
 
     public function ping()
     {
@@ -96,36 +117,61 @@ class Core
         return $merged_menu;
     }
 
-    public function getSideMenu()
+    public function registerSideMenuManager(object|string $manager)
     {
-        // Prefer cache when available, otherwise fall back to in-memory menu
         try {
-            $menu = Cache::get('coco_core_side_menu', []);
-            if (!is_array($menu) || !count($menu)) {
-                $menu = $this->sideMenu;
-            }
+            $instance = is_string($manager) ? app($manager) : $manager;
         } catch (\Throwable $e) {
-            $menu = $this->sideMenu;
-        }
-        // Normalize menu structure to ensure 'children' keys exist
-        $normalize = function (&$items) use (&$normalize) {
-            foreach ($items as &$it) {
-                if (!isset($it['children']) || !is_array($it['children'])) {
-                    $it['children'] = [];
-                } else {
-                    $normalize($it['children']);
-                }
-            }
-        };
-
-        if (is_array($menu)) {
-            $normalize($menu);
-            return $menu;
+            $instance = is_string($manager) && class_exists($manager)
+                ? new $manager()
+                : null;
         }
 
-        return [];
+        if (!is_object($instance) || !method_exists($instance, 'sideMenu')) {
+            return $this->sideMenu;
+        }
+
+        $menu = $instance->sideMenu();
+
+        return is_array($menu)
+            ? $this->registerSideMenu($menu)
+            : $this->sideMenu;
     }
 
+    public function getSideMenu()
+    {
+        $sideMenu = $this->menu();
+
+        $modules = [
+            Academics::class,
+            Attendance::class,
+            Communication::class,
+            Fees::class,
+            Gradebook::class,
+            Health::class,
+            Operations::class,
+            PlatformManager::class,
+            Staff::class,
+            Students::class,
+        ];
+
+        foreach ($modules as $module) {
+            try {
+                if (!class_exists($module)) {
+                    continue;
+                }
+
+                $menu = $module::menu();
+                if (is_array($menu)) {
+                    $sideMenu = array_merge($sideMenu, $menu);
+                }
+            } catch (\Throwable $e) {
+                \Log::error("Error loading side menu from module {$module}: " . $e->getMessage());
+            }
+        }
+
+        return $this->registerSideMenu($sideMenu);
+    }
 
     public function routes()
     {

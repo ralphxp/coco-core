@@ -3,6 +3,7 @@
 namespace Codizium\Core\Providers;
 
 use Codizium\Core\Core;
+use Codizium\Core\Managers\CoreModuleManager;
 use Codizium\Core\Events\AuthActivityChanged;
 use Codizium\Core\Interfaces\AuthServiceInterface;
 use Codizium\Core\Listeners\LogAuthActivityListener;
@@ -133,52 +134,7 @@ class CoreServiceProvider extends ServiceProvider
 
     protected function registerMenu()
     {
-        \Core::registerSideMenu([
-            [
-                'label' => 'Core',
-                'icon' => 'ri-shield-keyhole-line',
-                'route' => 'core.index',
-                'permission' => 'view core',
-                'children' => [
-                    [
-                        'label' => 'Dashboard',
-                        'icon' => 'ri-dashboard-line',
-                        'route' => 'core.index',
-                        'permission' => 'view dashboard',
-                    ],
-                    [
-                        'label' => 'Users',
-                        'icon' => 'ri-user-line',
-                        'route' => 'core.users',
-                        'permission' => 'view users',
-                    ],
-                    [
-                        'label' => 'Members',
-                        'icon' => 'ri-user-3-line',
-                        'route' => 'core.members',
-                        'permission' => 'view members',
-                    ],
-                    [
-                        'label' => 'Member Requests',
-                        'icon' => 'ri-user-add-line',
-                        'route' => 'core.members.requests',
-                        'permission' => 'view member requests',
-                    ],
-                    [
-                        'label' => 'Access Control',
-                        'icon' => 'ri-lock-2-line',
-                        'route' => 'core.access-control.index',
-                        'permission' => 'view access control',
-                    ],
-                    [
-                        'label' => 'Add-ons',
-                        'icon' => 'ri-flashlight-line',
-                        'route' => 'core.features.index',
-                        'permission' => 'view features',
-                    ],
-                ],
-            ],
-        ]);
+        \Core::registerSideMenuManager(CoreModuleManager::class);
     }
 
     protected function configureSanctumForBlade(): void

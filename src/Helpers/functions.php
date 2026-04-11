@@ -20,7 +20,11 @@ if (!function_exists("load_menu")) {
 
     function side_menus()
     {
-        return [];
+        try {
+            return app('codizium-core')->getSideMenu();
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 }
 

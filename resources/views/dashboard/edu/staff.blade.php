@@ -1,10 +1,36 @@
-@props(['staff'])
+@props(['staff', 'schedule' => collect(), 'recentNotices' => collect(), 'upcomingEvents' => collect()])
 @php
     $attendance = $staff->attendances->groupBy('status');
     $presents = $attendance['present'] ?? collect();
-    $absents = $attendance['adsent'] ?? collect();
+    $absents = $attendance['absent'] ?? $attendance['adsent'] ?? collect();
     $lates = $attendance['late'] ?? collect();
     $leaves = $attendance['on_leave'] ?? collect();
+    $totalStudents = $staff->classes?->sum(fn ($class) => $class->students?->count() ?? 0) ?? 0;
+    $totalSyllabi = $staff->subjects?->sum(fn ($subject) => $subject->syllabi?->count() ?? 0) ?? 0;
+    $totalClasses = $staff->classes?->count() ?? 0;
+    $formatTime = function ($time) {
+        if (!$time) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Carbon::createFromFormat('H:i', $time)->format('g:i A');
+        } catch (\Throwable $e) {
+            try {
+                return \Illuminate\Support\Carbon::createFromFormat('H:i:s', $time)->format('g:i A');
+            } catch (\Throwable $e) {
+                return $time;
+            }
+        }
+    };
+    $dayLabels = [
+        'mon' => 'Monday',
+        'tue' => 'Tuesday',
+        'wed' => 'Wednesday',
+        'thu' => 'Thursday',
+        'fri' => 'Friday',
+        'sat' => 'Saturday',
+        'sun' => 'Sunday',
+    ];
 
     $statusLabel = function ($status) {
         switch ($status) {
@@ -23,6 +49,7 @@
         <p class="text-neutral-600 mt-4 mb-0">Teacher -> Manage subjects, students, and assignments efficiently from a
             centralized teacher.</p>
     </div>
+    <span class="badge bg-primary-50 text-primary-600" id="eduTeacherRealtimeStatus">Realtime ready</span>
 </div>
 
 
@@ -89,12 +116,7 @@
                                         <span class="text-secondary-light fw-medium d-block mt-12">Total
                                             Syllabi</span>
                                         <h5 class="text-primary-light">
-                                            @php
-                                                $total = 0;
-                                            @endphp
-                                            @foreach ($staff->subjects as $sub)
-                                                {{ $total += $sub->syllabi?->count() }}
-                                            @endforeach
+                                            {{ $totalSyllabi }}
                                         </h5>
                                     </div>
                                 </div>
@@ -107,12 +129,7 @@
                                         <span class="text-secondary-light fw-medium d-block mt-12">Total
                                             Students</span>
                                         <h5 class="text-primary-light">
-                                            @php
-                                                $total = 0;
-                                            @endphp
-                                            @foreach ($staff->classes as $class)
-                                                {{ $total += $class->students?->count() }}
-                                            @endforeach
+                                            {{ $totalStudents }}
                                         </h5>
                                     </div>
                                 </div>
@@ -122,9 +139,9 @@
                                             class="w-48-px h-48-px d-inline-flex justify-content-center align-items-center rounded-circle border border-info-300 bg-info-200">
                                             <img src="assets/images/icons/lms-icon-1.png" alt="User Icon">
                                         </span>
-                                        <span class="text-secondary-light fw-medium d-block mt-12">Total
-                                            Books</span>
-                                        <h5 class="text-primary-light">0</h5>
+                                        <span class="text-secondary-light fw-medium d-block mt-12">Assigned
+                                            Classes</span>
+                                        <h5 class="text-primary-light">{{ $totalClasses }}</h5>
                                     </div>
                                 </div>
                             </div>
@@ -255,9 +272,21 @@
                     </div>
                     <div class="ps-20 pt-20 pb-20">
                         <div class="pe-20 d-flex flex-column gap-20 max-h-462-px overflow-y-auto scroll-sm">
-                            <div class="d-flex align-items-start gap-16">
-                                Not available
-                            </div>
+                            @forelse ($recentNotices as $notice)
+                                <div class="d-flex align-items-start gap-16 justify-content-between">
+                                    <div>
+                                        <h6 class="text-md fw-semibold mb-4">{{ $notice->title }}</h6>
+                                        <p class="mb-0 text-sm text-secondary-light">
+                                            {{ \Illuminate\Support\Str::limit(strip_tags($notice->content ?? ''), 90) }}
+                                        </p>
+                                    </div>
+                                    <span class="text-xs text-secondary-light flex-shrink-0">
+                                        {{ optional($notice->created_at)->format('d M') }}
+                                    </span>
+                                </div>
+                            @empty
+                                <div class="text-secondary-light">No notices yet.</div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
@@ -275,9 +304,19 @@
                     </div>
                     <div class="ps-20 pt-20 pb-20">
                         <div class="pe-20 d-flex flex-column gap-20 overflow-y-auto max-h-460-px scroll-sm">
-                            <div class="d-flex align-items-center justify-content-between gap-16">
-                                Not Available
-                            </div>
+                            @forelse ($upcomingEvents as $event)
+                                <div class="d-flex align-items-center justify-content-between gap-16">
+                                    <div>
+                                        <h6 class="text-md fw-semibold mb-4">{{ $event->title }}</h6>
+                                        <p class="mb-0 text-sm text-secondary-light">{{ $event->location ?: 'Campus' }}</p>
+                                    </div>
+                                    <span class="badge bg-info-focus text-info-main flex-shrink-0">
+                                        {{ optional($event->starts_at)->format('d M') }}
+                                    </span>
+                                </div>
+                            @empty
+                                <div class="text-secondary-light">No upcoming events.</div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
@@ -285,42 +324,54 @@
         </div>
         <!-- Upcoming Events End -->
 
-        <!-- Calendar start -->
+        <!-- Schedule start -->
         <div class="col-xxl-4 col-lg-6">
             <div class="card h-100">
                 <div class="card-body p-0">
                     <div
                         class="d-flex flex-wrap align-items-center justify-content-between px-20 py-16 border-bottom border-neutral-200">
-                        <h6 class="text-lg mb-0">Calendar</h6>
+                        <h6 class="text-lg mb-0">Upcoming Periods</h6>
                     </div>
                     <div class="p-20">
-                        <div class="calendar style-big">
-                            <div class="calendar__header">
-                                <button type="button" class="calendar__arrow left">
-                                    <i class="ri-arrow-left-s-line"></i>
-                                </button>
-                                <p class="display text-md text-secondary-light fw-semibold mb-0">""</p>
-                                <button type="button" class="calendar__arrow right">
-                                    <i class="ri-arrow-right-s-line"></i>
-                                </button>
-                            </div>
-
-                            <div class="calendar__week week">
-                                <div class="calendar__week-text">Su</div>
-                                <div class="calendar__week-text">Mo</div>
-                                <div class="calendar__week-text">Tu</div>
-                                <div class="calendar__week-text">We</div>
-                                <div class="calendar__week-text">Th</div>
-                                <div class="calendar__week-text">Fr</div>
-                                <div class="calendar__week-text">Sa</div>
-                            </div>
-                            <div class="days"></div>
+                        <div class="d-flex flex-column max-h-390-px overflow-y-auto scroll-sm">
+                            @forelse ($schedule as $slot)
+                                <div
+                                    class="d-flex align-items-center justify-content-between gap-3 py-10 border-bottom">
+                                <div class="flex-grow-1">
+                                    <h6 class="text-lg mb-4 fw-medium">
+                                        {{ $slot->subject?->name ?? 'Subject' }}
+                                    </h6>
+                                    <div class="d-flex align-items-center gap-8">
+                                        <span class="d-flex">
+                                            <i class="ri-calendar-event-line"></i>
+                                        </span>
+                                        <span class="text-sm text-secondary-light fw-medium">
+                                            {{ $dayLabels[$slot->day_of_week] ?? ucfirst($slot->day_of_week) }}
+                                            @if ($formatTime($slot->start_time) || $formatTime($slot->end_time))
+                                                • {{ $formatTime($slot->start_time) ?? '' }}
+                                                @if ($formatTime($slot->end_time))
+                                                    - {{ $formatTime($slot->end_time) }}
+                                                @endif
+                                            @endif
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="">
+                                    <span
+                                        class="bg-primary-100 text-primary-600 px-16 py-4 radius-4 fw-medium text-sm">
+                                        {{ $slot->academicClass?->name ?? 'Class' }}
+                                    </span>
+                                </div>
+                                </div>
+                            @empty
+                                <div class="text-secondary-light">No timetable slots yet.</div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <!-- Calendar end -->
+        <!-- Schedule end -->
 
         <!-- Recent Enrolled Courses Start -->
         <div class="col-xxl-8">
@@ -439,7 +490,7 @@
                                     <h6 class="text-lg mb-0 fw-medium">{{ $leave->reason }}</h6>
                                     <span class="text-sm text-secondary-light fw-medium">Date:
                                         {{ $leave->start_date?->format('d M, Y') }} to
-                                        {{ $leave->start_end?->format('d M, Y') }}</span>
+                                        {{ $leave->end_date?->format('d M, Y') }}</span>
                                 </div>
                                 <div class="">
                                     <span
@@ -509,87 +560,9 @@
         var chart = new ApexCharts(document.querySelector("#userOverviewDonutChart"), options);
         chart.render();
         // ================================ Users Overview Donut chart End ================================ 
-
-        // ============================= Calendar Js Start =================================
-        let display = document.querySelector(".display");
-        let days = document.querySelector(".days");
-        let previous = document.querySelector(".left");
-        let next = document.querySelector(".right");
-
-        let date = new Date();
-
-        let year = date.getFullYear();
-        let month = date.getMonth();
-
-        function displayCalendar() {
-            const firstDay = new Date(year, month, 1);
-
-            const lastDay = new Date(year, month + 1, 0);
-
-            const firstDayIndex = firstDay.getDay(); //4
-
-            const numberOfDays = lastDay.getDate(); //31
-
-            let formattedDate = date.toLocaleString("en-US", {
-                month: "long",
-                year: "numeric"
-            });
-
-            display.innerHTML = `${formattedDate}`;
-
-            for (let x = 1; x <= firstDayIndex; x++) {
-                const div = document.createElement("div");
-                div.innerHTML += "";
-
-                days.appendChild(div);
-            }
-
-            for (let i = 1; i <= numberOfDays; i++) {
-                let div = document.createElement("div");
-                let currentDate = new Date(year, month, i);
-
-                div.dataset.date = currentDate.toDateString();
-
-                div.innerHTML += i;
-                days.appendChild(div);
-                if (
-                    currentDate.getFullYear() === new Date().getFullYear() &&
-                    currentDate.getMonth() === new Date().getMonth() &&
-                    currentDate.getDate() === new Date().getDate()
-                ) {
-                    div.classList.add("current-date");
-                }
-            }
-        }
-
-        // Call the function to display the calendar
-        displayCalendar();
-
-        previous.addEventListener("click", () => {
-            days.innerHTML = "";
-
-            if (month < 0) {
-                month = 11;
-                year = year - 1;
-            }
-            month = month - 1;
-            date.setMonth(month);
-            displayCalendar();
-        });
-
-        next.addEventListener("click", () => {
-            days.innerHTML = "";
-
-            if (month > 11) {
-                month = 0;
-                year = year + 1;
-            }
-
-            month = month + 1;
-            date.setMonth(month);
-
-            displayCalendar();
-        });
-        // ============================= Calendar Js End =================================
+    </script>
+    <script>
+        window.Cocoty = window.Cocoty || {};
+        window.Cocoty.eduTeacherDashboard = true;
     </script>
 @endpush
