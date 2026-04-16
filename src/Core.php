@@ -2,22 +2,10 @@
 
 namespace Codizium\Core;
 
-use App\Models\User;
-use Codizium\Core\Models\Organization;
 use Codizium\Core\Managers\CoreModuleManager;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
-use Illimi\Academics\Facades\IllimiAcademics as Academics;
-use Illimi\Attendance\Facades\IllimiAttendance as Attendance;
-use Illimi\Communication\Facades\IllimiCommunication as Communication;
-use Illimi\Fees\Facades\IllimiFees as Fees;
-use Illimi\Gradebook\Facades\IllimiGradebook as Gradebook;
-use Illimi\Health\Facades\IllimiHealth as Health;
-use Illimi\IllimiPlatformManager\Facades\IllimiPlatformManager as PlatformManager;
-use Illimi\Operations\Facades\IllimiOperations as Operations;
-use Illimi\Staff\Facades\IllimiStaff as Staff;
-use Illimi\Students\Facade\IllimiStudents as Students;
 use Spatie\Permission\Models\Role;
 
 class Core
@@ -142,32 +130,13 @@ class Core
     {
         $sideMenu = $this->menu();
 
-        $modules = [
-            Academics::class,
-            Attendance::class,
-            Communication::class,
-            Fees::class,
-            Gradebook::class,
-            Health::class,
-            Operations::class,
-            PlatformManager::class,
-            Staff::class,
-            Students::class,
-        ];
-
-        foreach ($modules as $module) {
-            try {
-                if (!class_exists($module)) {
-                    continue;
-                }
-
-                $menu = $module::menu();
-                if (is_array($menu)) {
-                    $sideMenu = array_merge($sideMenu, $menu);
-                }
-            } catch (\Throwable $e) {
-                \Log::error("Error loading side menu from module {$module}: " . $e->getMessage());
+        try {
+            $illimiMenu = app('illimi-core')->moduleMenus();
+            if (is_array($illimiMenu)) {
+                $sideMenu = array_merge($sideMenu, $illimiMenu);
             }
+        } catch (\Throwable $e) {
+            \Log::error('Error loading side menu from illimi-core: '.$e->getMessage());
         }
 
         return $this->registerSideMenu($sideMenu);

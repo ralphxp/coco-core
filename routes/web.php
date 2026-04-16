@@ -1,6 +1,5 @@
 <?php
 
-use Codizium\Core\Controllers\Edu\DashboardController;
 use Codizium\Core\Controllers\Web\AccessControlWebController;
 use Codizium\Core\Controllers\Web\AuthWebController;
 use Codizium\Core\Controllers\Web\CoreWebController;
@@ -9,6 +8,7 @@ use Codizium\Core\Controllers\Web\MemberWebController;
 use Codizium\Core\Controllers\Web\OrganizationCreationController;
 use Codizium\Core\Controllers\Web\ProfileController;
 use Illuminate\Support\Facades\Route;
+use Illimi\IllimiCore\Controllers\Edu\DashboardController;
 
 $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
 

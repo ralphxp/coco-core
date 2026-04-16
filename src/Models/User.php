@@ -102,6 +102,11 @@ class User extends Authenticatable
         return $this->belongsTo(\Codizium\Core\Models\Organization::class, 'organization_id', 'id');
     }
 
+    public function organizations()
+    {
+        return $this->hasMany(\Codizium\Core\Models\Organization::class, 'owner_id', 'id');
+    }
+
     public function member_requests()
     {
         return $this->hasMany(\Codizium\Core\Models\MemberRequest::class, 'user_id', 'id');

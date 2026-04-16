@@ -53,7 +53,8 @@ class Organization extends Model
         'meta_data',
         'type',
         'database_connection',
-        'is_default'
+        'is_default',
+        'owner_id',
     ];
 
     protected $casts = [
@@ -63,6 +64,7 @@ class Organization extends Model
         'meta_data' => 'array',
         'database_connection' => 'bool',
         'is_default' => 'bool',
+        'owner_id' => 'string',
     ];
 
     /**
