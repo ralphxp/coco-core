@@ -44,7 +44,7 @@ class OrganizationMiddleware
      */
     protected function ensureCentralDatabaseConnection(): void
     {
-        $central = config('coco.central_connection', 'mysql');
+        $central = 'mysql';
 
         if (DB::getDefaultConnection() !== $central) {
             DB::purge($central);
@@ -74,7 +74,7 @@ class OrganizationMiddleware
         // 2. Authenticated user's linked organization
         $user = $request->user();
         if ($user && $user->organization instanceof Organization) {
-            return $user->organization;
+            $organization = $user->organization;
         }
 
         // 3. Match by host or scheme+host (never by $uri — too broad)
@@ -90,8 +90,12 @@ class OrganizationMiddleware
             return $organization;
         }
 
+
+
         // 4. Fall back to the system-wide default org
-        return Organization::where('is_default', true)->first();
+        $organization = Organization::where('is_default', true)->first();
+        // dd($organization);
+        return $organization;
     }
 
     /**

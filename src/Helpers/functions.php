@@ -1,6 +1,7 @@
 <?php
 
 use Codizium\Core\Core;
+use Codizium\Core\Models\Organization;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\{DB, Log, Storage};
 
@@ -31,7 +32,7 @@ if (!function_exists("load_menu")) {
 if (!function_exists('organization')) {
     function organization()
     {
-        return request()->organization;
+        return request()->organization ?? app(Organization::class);
     }
 }
 

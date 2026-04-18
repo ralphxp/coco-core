@@ -4,7 +4,7 @@
     @if ($user->hasOrganization())
         @if (!$organization->hasSubscription())
             @include('platform-manager::shared.organization-subscription')
-        @else
+        {{-- @else --}}
             @role('teacher')
                 @include('codizium-core::dashboard.edu.staff', [
                     'staff' => $user->staff ?? collect(),

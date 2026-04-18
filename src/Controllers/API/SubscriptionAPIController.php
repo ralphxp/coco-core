@@ -154,8 +154,8 @@ class SubscriptionAPIController extends BaseController
             return $this->response->created(
                 $responsePayload,
                 $shouldInitializePayment
-                    ? "Subscription created. Continue with payment."
-                    : "Subscription created successfully"
+                ? "Subscription created. Continue with payment."
+                : "Subscription created successfully"
             );
         } catch (\Exception $e) {
             DB::rollBack();
@@ -359,7 +359,7 @@ class SubscriptionAPIController extends BaseController
 
         // Parse validity like "30 days", "1 month", "1 term", or "1 year".
         if (preg_match('/(\d+)\s*(day|month|term|year)s?/', $validity, $matches)) {
-            $amount = $matches[1];
+            $amount = (int) $matches[1];
             $unit = $matches[2];
 
             if ($unit === 'term') {

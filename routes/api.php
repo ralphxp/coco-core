@@ -66,7 +66,7 @@ Route::prefix('/core')
         // 'throttle:codizium_core',
     ])
     ->group(function () {
-        Route::resource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except(['create', 'edit', 'update', 'destroy', 'index']);
+        Route::apiResource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->only(['store', 'show']);
 
         // app settings route
         Route::prefix('settings')->name('settings.')->group(function () {
@@ -76,7 +76,7 @@ Route::prefix('/core')
             Route::patch('{setting}/reset', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
         });
     });
-Route::resource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
+Route::apiResource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class);
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
@@ -129,7 +129,7 @@ Route::middleware(['auth:sanctum'])
             ])
             ->group(function () {
                 // api routes
-                Route::resource('users', \Codizium\Core\Controllers\API\UserAPIController::class)->except(['edit', 'create']);
+                Route::apiResource('users', \Codizium\Core\Controllers\API\UserAPIController::class);
                 Route::post('lookup/username', [\Codizium\Core\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
 
                 // member routes
@@ -139,9 +139,9 @@ Route::middleware(['auth:sanctum'])
                 // Route::resource('members', \Codizium\Core\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
                 // Roles
-                Route::resource('roles', RoleAPIController::class)->except(['create', 'edit', 'show']);
+                Route::apiResource('roles', RoleAPIController::class)->except(['show']);
                 Route::get('roles/{role}/permissions', [RoleAPIController::class, 'getPermissions']);
-                Route::resource('permissions', PermissionAPIController::class)->except(['create', 'edit', 'show']);
+                Route::apiResource('permissions', PermissionAPIController::class)->except(['show']);
 
                 // KYC routes
                 Route::prefix('members/{org}/kyc')->name('members.kyc.')->group(function () {
@@ -153,21 +153,21 @@ Route::middleware(['auth:sanctum'])
                 });
 
                 // organization route
-                Route::resource('org', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->except('edit', 'create');
-                Route::resource('artifacts', \Codizium\Core\Controllers\API\ArtifactAPIController::class)->except(['edit', 'create']);
-                Route::resource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class)->except(['edit', 'create']);
-                Route::resource('attachments', \Codizium\Core\Controllers\API\AttachmentAPIController::class)->except(['edit', 'create']);
+                Route::apiResource('org', \Codizium\Core\Controllers\API\OrganizationAPIController::class);
+                Route::apiResource('artifacts', \Codizium\Core\Controllers\API\ArtifactAPIController::class);
+                Route::apiResource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class);
+                Route::apiResource('attachments', \Codizium\Core\Controllers\API\AttachmentAPIController::class);
 
                 // Plans and Subscriptions
-                Route::resource('plans', \Codizium\Core\Controllers\API\PlanAPIController::class)->except(['edit', 'create']);
-                Route::resource('subscriptions', \Codizium\Core\Controllers\API\SubscriptionAPIController::class)->except(['edit', 'create']);
+                Route::apiResource('plans', \Codizium\Core\Controllers\API\PlanAPIController::class);
+                Route::apiResource('subscriptions', \Codizium\Core\Controllers\API\SubscriptionAPIController::class);
                 Route::post('subscriptions/{id}/cancel', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'cancel']);
                 Route::post('subscriptions/{id}/suspend', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'suspend']);
                 Route::post('subscriptions/{id}/reactivate', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'reactivate']);
                 Route::get('subscriptions/{id}/history', [\Codizium\Core\Controllers\API\SubscriptionAPIController::class, 'history']);
 
                 // Subscription Payments
-                Route::resource('payments', \Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class)->except(['edit', 'create', 'store', 'update', 'destroy']);
+                Route::apiResource('payments', \Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class)->only(['index', 'show']);
                 Route::post('payments/{id}/process', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'process']);
                 Route::post('payments/callback', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'callback']);
                 Route::get('payments/overdue/list', [\Codizium\Core\Controllers\API\SubscriptionPaymentAPIController::class, 'overdue']);
