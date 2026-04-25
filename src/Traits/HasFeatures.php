@@ -167,27 +167,50 @@ trait HasFeatures
     {
         $this->resolvedFeatureValues = null;
         $this->unsetRelation('features');
+
+        // Bust the persistent cache if this model has an id
+        if (isset($this->id)) {
+            \Illuminate\Support\Facades\Cache::forget("org_features_{$this->id}");
+        }
     }
 
     protected function resolvedFeatureValues(bool $refresh = false): array
     {
-        if ($refresh || $this->resolvedFeatureValues === null) {
-            $this->resolvedFeatureValues = [];
+        $cacheKey = "org_features_{$this->id}";
 
-            $rows = $this->features()
-                ->latest()
-                ->get(['name', 'value']);
+        if ($refresh) {
+            $this->resolvedFeatureValues = null;
+            \Illuminate\Support\Facades\Cache::forget($cacheKey);
+        }
 
-            foreach ($rows as $row) {
-                $key = FeatureRegistry::normalizeKey((string) $row->name);
-                if ($key === '' || array_key_exists($key, $this->resolvedFeatureValues)) {
-                    continue;
+        if ($this->resolvedFeatureValues !== null) {
+            return $this->resolvedFeatureValues;
+        }
+
+        $this->resolvedFeatureValues = \Illuminate\Support\Facades\Cache::remember(
+            $cacheKey,
+            now()->addMinutes(5),
+            function () {
+                $resolved = [];
+
+                $rows = $this->features()
+                    ->latest()
+                    ->get(['name', 'value']);
+
+                foreach ($rows as $row) {
+                    $key = FeatureRegistry::normalizeKey((string) $row->name);
+                    if ($key === '' || array_key_exists($key, $resolved)) {
+                        continue;
+                    }
+
+                    $resolved[$key] = FeatureRegistry::toBool($row->value);
                 }
 
-                $this->resolvedFeatureValues[$key] = FeatureRegistry::toBool($row->value);
+                return $resolved;
             }
-        }
+        );
 
         return $this->resolvedFeatureValues;
     }
 }
+

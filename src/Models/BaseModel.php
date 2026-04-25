@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Codizium\Core\Traits\HasStatus;
+use Codizium\Core\Traits\LogsActivity;
+use Codizium\Core\Traits\Cacheable;
 use Spatie\Permission\Traits\HasPermissions;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -23,7 +26,9 @@ abstract class BaseModel extends Model
         SoftDeletes,
         HasAttachment,
         HasArtifact,
-        BelongsToOrganization;
+        BelongsToOrganization,
+        LogsActivity,
+        Cacheable;
 
     protected $keyType = 'string';
     protected $primaryKey = 'id';
@@ -81,12 +86,14 @@ abstract class BaseModel extends Model
      */
     public function restore()
     {
-        $this->restore();
-        
+        $result = parent::restore();
+
         // Log the restoration if we have a management audit log system
         if (method_exists($this, 'logManagementAction')) {
             $this->logManagementAction('restored', $this->getTable(), $this->id);
         }
+
+        return $result;
     }
 
     /**

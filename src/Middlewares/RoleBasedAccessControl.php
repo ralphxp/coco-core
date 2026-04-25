@@ -18,15 +18,21 @@ class RoleBasedAccessControl
      */
     public function handle(Request $request, Closure $next, $role = 'admin')
     {
-        // $user = Auth::user();
+        $user = Auth::user();
 
-        // if (!$user) {
-        //     return response()->json(['error' => 'Unauthorized'], 401);
-        // }
+        if (!$user) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => 'Unauthorized'], 401);
+            }
+            return redirect()->route('login');
+        }
 
-        // if (!$user->hasRole($role)) {
-        //     return response()->json(['error' => 'Forbidden: Insufficient permissions'], 403);
-        // }
+        if (!$user->hasRole($role)) {
+            if ($request->expectsJson()) {
+                return response()->json(['error' => 'Forbidden: Insufficient permissions'], 403);
+            }
+            abort(403, 'Insufficient permissions.');
+        }
 
         return $next($request);
     }

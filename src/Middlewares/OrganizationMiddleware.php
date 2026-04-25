@@ -65,22 +65,31 @@ class OrganizationMiddleware
      */
     protected function resolveOrganization(Request $request): ?Organization
     {
-        // 1. UI-selected org stored in session
-        $organization = Session::get('organization');
-        if ($organization instanceof Organization) {
-            return $organization;
+        $host = $request->getHost();
+        $schemeHost = $request->getSchemeAndHttpHost();
+        $user = $request->user();
+
+        // 1. UI-selected org stored in session — only trust if it matches current user or host
+        $sessionOrg = Session::get('organization');
+        if ($sessionOrg instanceof Organization) {
+            $matchesUser = $user && $user->organization_id === $sessionOrg->id;
+            $matchesHost = in_array($host, [$sessionOrg->website, $schemeHost], true)
+                || str_contains((string) $sessionOrg->website, $host);
+
+            if ($matchesUser || $matchesHost) {
+                return $sessionOrg;
+            }
+
+            // Stale session — clear it to prevent cross-tenant leakage
+            Session::forget('organization');
         }
 
         // 2. Authenticated user's linked organization
-        $user = $request->user();
         if ($user && $user->organization instanceof Organization) {
-            $organization = $user->organization;
+            return $user->organization;
         }
 
         // 3. Match by host or scheme+host (never by $uri — too broad)
-        $host = $request->getHost();
-        $schemeHost = $request->getSchemeAndHttpHost();
-
         $organization = Organization::query()
             ->where('website', $host)
             ->orWhere('website', $schemeHost)
@@ -90,12 +99,12 @@ class OrganizationMiddleware
             return $organization;
         }
 
+        // 4. Fall back to the system-wide default org — only for unauthenticated/landing requests
+        if (!$user) {
+            return Organization::where('is_default', true)->first();
+        }
 
-
-        // 4. Fall back to the system-wide default org
-        $organization = Organization::where('is_default', true)->first();
-        // dd($organization);
-        return $organization;
+        return null;
     }
 
     /**
