@@ -13,7 +13,7 @@ class OrganizationResource extends JsonResource
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
             'deleted_at' => $this->deleted_at,
-            'logo' => $this->hasAttachment('logo')? to_base64($this->getAttachmentUrl('logo')) : null,
+            'logo' => $this->getAttachmentUrl('logo'),
             'id' => $this->id,
             'name' => $this->name,
             'address' => $this->address,

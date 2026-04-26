@@ -9,6 +9,21 @@ class ManagementAuditLog extends BaseModel
 {
     use HasFactory;
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::created(function ($log) {
+            event(new \Codizium\Core\Events\ManagementActivityOccurred($log));
+        });
+    }
+
+    // Disable activity logging for the audit log itself to avoid infinite recursion
+    protected static function bootLogsActivity()
+    {
+        // Do nothing
+    }
+
     protected $table = 'i_management_audit_logs';
     protected $fillable = [
         'organization_id',

@@ -79,13 +79,6 @@ class User extends Authenticatable
         ];
     }
 
-    public function toArray()
-    {
-        $data = parent::toArray();
-        $data['avatar'] = $this->hasAttachment('profile-icon') ? to_base64($this->getAttachmentUrl('profile-icon')) : to_base64('assets/img/user-default.png', 'assets');
-        return $data;
-
-    }
 
     public function member()
     {

@@ -21,7 +21,7 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'organization_id' => $this->organization_id,
             'meta_info' => $this->meta_info,
-            'avatar' => $this->hasAttachment('profile-icon') ? to_base64($this->getAttachmentUrl('profile-icon')) : to_base64('assets/img/user-default.png', 'assets'),
+            'avatar' => $this->getAttachmentUrl('profile-icon') ?: asset('assets/img/user-default.png'),
             'roles' => $this->roles->pluck('name'),
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
