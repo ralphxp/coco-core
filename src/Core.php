@@ -162,7 +162,9 @@ class Core
             'supervisor',
             'head',
             'hrm',
-            'accountant'
+            'accountant',
+            'student',
+            'bursary'
         ];
 
         try {

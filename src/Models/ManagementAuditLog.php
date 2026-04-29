@@ -64,7 +64,7 @@ class ManagementAuditLog extends BaseModel
         return $query->where('action', $action);
     }
 
-    public function scopeByResource($query, string $resourceType, string $resourceId = null)
+    public function scopeByResource($query, string $resourceType,  $resourceId = null)
     {
         $query = $query->where('resource_type', $resourceType);
         

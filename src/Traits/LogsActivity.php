@@ -11,19 +11,32 @@ trait LogsActivity
 {
     protected static function bootLogsActivity()
     {
-        static::created(function ($model) {
-            $model->logAction('created');
+        $class = get_called_class();
+        $noisyModels = [
+            'Illimi\Communication\Models\Message',
+            'Illimi\Communication\Models\MessageRead',
+            'Illimi\Communication\Models\MessageDelivery',
+            'Illimi\Communication\Models\Conversation',
+            'Illimi\Communication\Models\ConversationParticipant',
+        ];
+
+        static::created(function ($model) use ($noisyModels) {
+            if ($model->logsActivity !== false && !in_array(get_class($model), $noisyModels)) {
+                $model->logAction('created');
+            }
         });
 
-        static::updated(function ($model) {
-            // Only log if something actually changed
-            if ($model->wasChanged()) {
+        static::updated(function ($model) use ($noisyModels) {
+            // Only log if something actually changed and not excluded
+            if ($model->wasChanged() && $model->logsActivity !== false && !in_array(get_class($model), $noisyModels)) {
                 $model->logAction('updated');
             }
         });
 
-        static::deleted(function ($model) {
-            $model->logAction($model->isForceDeleting() ? 'force_deleted' : 'deleted');
+        static::deleted(function ($model) use ($noisyModels) {
+            if ($model->logsActivity !== false && !in_array(get_class($model), $noisyModels)) {
+                $model->logAction($model->isForceDeleting() ? 'force_deleted' : 'deleted');
+            }
         });
     }
 

@@ -140,8 +140,8 @@ return new class extends Migration
         // Remove organization_id from i_artifacts if we added it
         if (Schema::hasColumn('i_artifacts', 'organization_id')) {
             Schema::table('i_artifacts', function (Blueprint $table) {
-                $table->dropForeign(['organization_id']);
-                $table->dropColumn('organization_id');
+                // $table->dropForeign(['organization_id']);
+                // $table->dropColumn('organization_id');
             });
         }
 

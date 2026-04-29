@@ -26,13 +26,13 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('roles', function (Blueprint $table) {
-            $table->dropForeign('organization_id');
-            $table->dropSoftDeletes();
-        });
-        Schema::table('permissions', function (Blueprint $table) {
-            $table->dropForeign('organization_id');
-            $table->dropSoftDeletes();
-        });
+        // Schema::table('roles', function (Blueprint $table) {
+        //     $table->dropForeign('organization_id');
+        //     $table->dropSoftDeletes();
+        // });
+        // Schema::table('permissions', function (Blueprint $table) {
+        //     $table->dropForeign('organization_id');
+        //     $table->dropSoftDeletes();
+        // });
     }
 };
