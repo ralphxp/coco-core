@@ -27,7 +27,25 @@ class RoleBasedAccessControl
             return redirect()->route('login');
         }
 
-        if (!$user->hasRole($role)) {
+        if (method_exists($user, 'hasRole') && $user->hasRole('super-admin')) {
+            return $next($request);
+        }
+
+        $roles = collect(preg_split('/[|,]/', (string) $role))
+            ->map(fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
+
+        $authorized = false;
+        foreach ($roles as $candidate) {
+            if (method_exists($user, 'hasRole') && $user->hasRole($candidate)) {
+                $authorized = true;
+                break;
+            }
+        }
+
+        if (! $authorized) {
             if ($request->expectsJson()) {
                 return response()->json(['error' => 'Forbidden: Insufficient permissions'], 403);
             }
