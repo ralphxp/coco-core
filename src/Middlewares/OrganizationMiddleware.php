@@ -26,7 +26,7 @@ class OrganizationMiddleware
         $organization = $this->resolveOrganization($request);
 
         if (!$organization) {
-            return $this->handleMissingOrganization($request);
+            return $this->handleMissingOrganization($request, $next);
         }
 
         if ($this->hasTenantDatabase($organization)) {
@@ -37,6 +37,7 @@ class OrganizationMiddleware
 
         return $next($request);
     }
+
 
     /**
      * Always start from the central DB before resolving the organization.
@@ -188,12 +189,19 @@ class OrganizationMiddleware
     /**
      * Handle requests that could not be matched to any organization.
      */
-    protected function handleMissingOrganization(Request $request): mixed
+    protected function handleMissingOrganization(Request $request, $next): mixed
     {
         // Always allow logout to proceed — the session will be cleared anyway.
         if ($request->routeIs('logout') || $request->is('logout')) {
             Log::info('Allowing logout request with no resolved organization.');
             return redirect('/'); // or return $next($request) if preferred
+        }
+        $mainHost = parse_url(config('app.url'), PHP_URL_HOST);
+        $currentHost = $request->getHost();
+
+        // Allow all requests on the main SaaS domain to proceed without an organization
+        if ($currentHost === $mainHost) {
+            return $next($request);
         }
 
         $schemeHost = $request->getSchemeAndHttpHost();

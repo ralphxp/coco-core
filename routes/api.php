@@ -52,10 +52,7 @@ Route::prefix('')->group(function () {
 
 Route::prefix('/core')
     ->middleware([
-        'guest',
-        // 'kyc.verified',
-        // 'guest',
-        'rbac',
+        'api.key',
         'request.validate',
         'xss.protect',
         'sql.prevent',
