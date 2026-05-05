@@ -85,7 +85,7 @@ class SendDepositNotificationJob implements ShouldQueue
     {
         try {
             if (empty($user->fcm_token)) {
-                Log::info('No FCM token found for deposit notification', [
+                Log::info('No push token found for deposit notification', [
                     'user_id' => $this->userId,
                     'transaction_id' => $this->transactionId
                 ]);

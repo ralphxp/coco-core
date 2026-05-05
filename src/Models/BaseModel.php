@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Codizium\Core\Traits\HasStatus;
 use Codizium\Core\Traits\LogsActivity;
 use Codizium\Core\Traits\Cacheable;
+use Codizium\Core\Traits\EnforcesPlanCompliance;
 use Spatie\Permission\Traits\HasPermissions;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -28,7 +29,8 @@ abstract class BaseModel extends Model
         HasArtifact,
         BelongsToOrganization,
         LogsActivity,
-        Cacheable;
+        Cacheable,
+        EnforcesPlanCompliance;
 
     protected $keyType = 'string';
     protected $primaryKey = 'id';

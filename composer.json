@@ -8,8 +8,7 @@
     "inertiajs/inertia-laravel": "^2.0",
     "laravel/reverb": "^1.0",
     "laravel/sanctum": "^4.0",
-    "spatie/laravel-permission": "^6.21",
-    "google/cloud-firestore": "^1.33"
+    "spatie/laravel-permission": "^6.21"
   },
   "autoload": {
     "psr-4": {

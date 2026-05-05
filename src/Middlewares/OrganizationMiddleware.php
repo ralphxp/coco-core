@@ -23,6 +23,8 @@ class OrganizationMiddleware
     {
         $this->ensureCentralDatabaseConnection();
 
+        // dd(user()->assignRole('admin'));
+
         $organization = $this->resolveOrganization($request);
 
         if (!$organization) {

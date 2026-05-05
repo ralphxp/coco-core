@@ -2,21 +2,10 @@
 
 namespace Codizium\Core\Services;
 
-use Google\Auth\Credentials\ServiceAccountCredentials;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Log;
 
 class FcmNotificationService
 {
-    private string $projectId;
-    private string $keyFilePath;
-
-    public function __construct()
-    {
-        $this->projectId   = config('firebase.firestore.project_id');
-        $this->keyFilePath = config('firebase.firestore.credentials');
-    }
-
     /**
      * Send a notification to a single device.
      */
@@ -25,9 +14,9 @@ class FcmNotificationService
         string $title,
         string $body,
         array $data = []
-    ): Response {
-        return $this->send([
-            'token'        => $token,
+    ): void {
+        $this->logSkip('device', [
+            'token'        => $this->maskToken($token),
             'notification' => compact('title', 'body'),
             'data'         => array_map('strval', $data),
         ]);
@@ -41,11 +30,10 @@ class FcmNotificationService
         string $title,
         string $body,
         array $data = []
-    ): array {
-        return array_map(
-            fn(string $token) => $this->sendToDevice($token, $title, $body, $data),
-            $tokens
-        );
+    ): void {
+        foreach ($tokens as $token) {
+            $this->sendToDevice((string) $token, $title, $body, $data);
+        }
     }
 
     /**
@@ -56,8 +44,8 @@ class FcmNotificationService
         string $title,
         string $body,
         array $data = []
-    ): Response {
-        return $this->send([
+    ): void {
+        $this->logSkip('topic', [
             'topic'        => $topic,
             'notification' => compact('title', 'body'),
             'data'         => array_map('strval', $data),
@@ -67,43 +55,43 @@ class FcmNotificationService
     /**
      * Send a data-only (silent) notification to a device.
      */
-    public function sendSilentToDevice(string $token, array $data): Response
+    public function sendSilentToDevice(string $token, array $data): void
     {
-        return $this->send([
-            'token' => $token,
+        $this->logSkip('silent_device', [
+            'token' => $this->maskToken($token),
             'data'  => array_map('strval', $data),
         ]);
     }
 
     /**
-     * Send a raw FCM message payload.
+     * Firebase/FCM has been removed from the system.
+     * Keep this service as a no-op so existing notification jobs can continue
+     * to run without failing.
      */
-    public function send(array $message): Response
+    public function send(array $message): void
     {
-        $response = Http::withHeaders([
-            'Authorization' => 'Bearer ' . $this->getAccessToken(),
-            'Content-Type'  => 'application/json',
-        ])->post(
-            "https://fcm.googleapis.com/v1/projects/{$this->projectId}/messages:send",
-            ['message' => $message]
-        );
-
-        $response->throw(); // throws on 4xx/5xx
-
-        return $response;
+        $this->logSkip('raw', $message);
     }
 
-    /**
-     * Get a fresh OAuth2 access token using the service account credentials.
-     * Reuses the same approach as FirestoreRealtimePublisher.
-     */
-    private function getAccessToken(): string
+    private function logSkip(string $kind, array $payload): void
     {
-        $creds = new ServiceAccountCredentials(
-            ['https://www.googleapis.com/auth/firebase.messaging'],
-            json_decode(file_get_contents($this->keyFilePath), true)
-        );
+        Log::info('Push notification skipped (Firebase removed)', [
+            'kind' => $kind,
+            'payload' => $payload,
+        ]);
+    }
 
-        return $creds->fetchAuthToken()['access_token'];
+    private function maskToken(string $token): string
+    {
+        $token = trim($token);
+        if ($token === '') {
+            return '';
+        }
+        $visible = 6;
+        if (strlen($token) <= $visible) {
+            return str_repeat('*', strlen($token));
+        }
+
+        return str_repeat('*', max(0, strlen($token) - $visible)) . substr($token, -$visible);
     }
 }

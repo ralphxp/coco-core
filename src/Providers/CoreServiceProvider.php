@@ -11,7 +11,6 @@ use Codizium\Core\Middlewares\EnsureKycVerified;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Support\FeatureRegistry;
 use Codizium\Core\Services\AuthService;
-use Codizium\Core\Services\FirestoreRealtimePublisher;
 use Codizium\Core\Services\ReferralService;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -42,11 +41,6 @@ class CoreServiceProvider extends ServiceProvider
             return new ReferralService();
         });
 
-        // Register Firestore publisher as singleton
-        $this->app->singleton(FirestoreRealtimePublisher::class, function () {
-            return new FirestoreRealtimePublisher();
-        });
-
         require_once __DIR__ . "/../Helpers/functions.php";
 
     }
@@ -56,10 +50,6 @@ class CoreServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(
             __DIR__ . '/../../config/coco.php',
             'coco'
-        );
-        $this->mergeConfigFrom(
-            __DIR__ . '/../../config/firebase.php',
-            'firebase'
         );
         $this->mergeConfigFrom(
             __DIR__ . '/../../config/referral.php',
@@ -86,9 +76,6 @@ class CoreServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../../config/coco.php' => config_path('coco.php'),
         ], 'coco-config');
-        $this->publishes([
-            __DIR__ . '/../../config/firebase.php' => config_path('firebase.php'),
-        ], 'coco-firebase');
         $this->publishes([
             __DIR__ . '/../../config/referral.php' => config_path('referral.php'),
         ], 'coco-referral');
@@ -126,6 +113,7 @@ class CoreServiceProvider extends ServiceProvider
         $router->aliasMiddleware('exception.log', \Codizium\Core\Middlewares\ExceptionLogging::class);
         $router->aliasMiddleware('throttle', \Codizium\Core\Middlewares\ThrottlingMiddleware::class);
 
+        $this->seed_roles();
         $this->setFeatures();
         $this->registerBladeDirectives();
         $this->registerEventListeners();
@@ -217,7 +205,6 @@ class CoreServiceProvider extends ServiceProvider
     protected function registerEventListeners(): void
     {
         Event::listen(AuthActivityChanged::class, LogAuthActivityListener::class);
-        Event::listen('*', \Codizium\Core\Listeners\PublishRealtimeEventListener::class);
     }
 
     public function seed_roles()
@@ -235,7 +222,9 @@ class CoreServiceProvider extends ServiceProvider
             'invigilator',
             'class-head',
             'hrm',
-            'accountant'
+            'accountant',
+            'student',
+            'parent'
         ];
 
         // Check if we have a database connection set up
