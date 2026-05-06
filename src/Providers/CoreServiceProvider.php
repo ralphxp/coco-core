@@ -227,24 +227,29 @@ class CoreServiceProvider extends ServiceProvider
             'parent'
         ];
 
-        // Check if we have a database connection set up
         try {
             if (!Schema::hasTable('roles')) {
                 Log::warning('Roles table does not exist, skipping role seeding');
                 return;
             }
 
+            if(Cache::has('roles_seeded')){
+                return;
+            }
+
             foreach ($roles as $role) {
                 Role::createOrFirst([
                     'name' => $role,
-                    'guard_name' => 'web' // Add guard name
+                    'guard_name' => 'web' 
                 ]);
             }
+
+            Cache::rememberForever('roles_seeded');
 
             Log::info('Roles seeded successfully');
         } catch (\Exception $e) {
             Log::warning('Could not seed roles: ' . $e->getMessage());
-            // Don't throw - this is non-critical during boot
+            Cache::forget('roles_seeded');
         }
     }
 
