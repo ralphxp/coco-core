@@ -25,6 +25,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Models\Role;
 use View;
+use Cache;
 
 class CoreServiceProvider extends ServiceProvider
 {
