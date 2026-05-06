@@ -245,7 +245,7 @@ class CoreServiceProvider extends ServiceProvider
                 ]);
             }
 
-            Cache::rememberForever('roles_seeded');
+            Cache::forever('roles_seeded', true);
 
             Log::info('Roles seeded successfully');
         } catch (\Exception $e) {
