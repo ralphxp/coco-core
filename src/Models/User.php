@@ -27,7 +27,7 @@ class User extends Authenticatable
         HasPermissions,
         HasApiTokens,
         HasAttachment,
-        // BelongsToOrganization,
+        BelongsToOrganization,
         HasStatus,
         HasArtifact,
         HasAuthenticalKeys;
