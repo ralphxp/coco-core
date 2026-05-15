@@ -19,7 +19,10 @@ class OrganizationScope implements Scope
         $org = app(Organization::class);
 
         if ($org && $org->id) {
-            $builder->where($model->qualifyColumn('organization_id'), $org->id);
+            $builder->where(function($q) use ($model, $org) {
+                $q->where($model->qualifyColumn('organization_id'), $org->id)
+                  ->orWhereNull($model->qualifyColumn('organization_id'));
+            });
         }
     }
 }

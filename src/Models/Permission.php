@@ -9,4 +9,7 @@ use Spatie\Permission\Models\Permission as P;
 class Permission extends P
 {
     use BelongsToOrganization;
+
+    protected bool $skipOrganizationScopeOnFetch = true;
+    protected bool $skipOrganizationScopeCreate = false;
 }

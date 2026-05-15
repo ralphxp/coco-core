@@ -7,7 +7,9 @@ use Codizium\Core\Controllers\Web\FeatureWebController;
 use Codizium\Core\Controllers\Web\MemberWebController;
 use Codizium\Core\Controllers\Web\OrganizationCreationController;
 use Codizium\Core\Controllers\Web\ProfileController;
+use Codizium\Core\Controllers\Settings\SystemUserController;
 use Illuminate\Support\Facades\Route;
+
 use Illimi\IllimiCore\Controllers\Edu\DashboardController;
 
 $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
@@ -19,6 +21,10 @@ Route::middleware(['auth', 'web'])
         Route::get('/home', [DashboardController::class, 'index'])->name('home');
 
         Route::resource('me', ProfileController::class);
+        Route::get('settings/users', [SystemUserController::class, 'index'])
+            ->name('users.index');
+
+
     });
 
 Route::name('core.auth.')

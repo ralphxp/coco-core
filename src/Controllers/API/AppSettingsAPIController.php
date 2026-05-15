@@ -229,8 +229,92 @@ class AppSettingsAPIController extends BaseController
                 'type' => 'boolean',
                 'description' => 'Enable maintenance mode'
             ],
+
+            // Branding and White-labeling
+            'brand_logo' => [
+                'value' => null,
+                'type' => 'string',
+                'description' => 'URL of the main brand logo'
+            ],
+            'brand_icon' => [
+                'value' => null,
+                'type' => 'string',
+                'description' => 'URL of the brand icon/favicon'
+            ],
+            'brand_login_bg' => [
+                'value' => null,
+                'type' => 'string',
+                'description' => 'URL of the login page background image'
+            ],
+            'color_primary' => [
+                'value' => '#26997B',
+                'type' => 'string',
+                'description' => 'Main brand theme color'
+            ],
+            'color_secondary' => [
+                'value' => '#1a1a1a',
+                'type' => 'string',
+                'description' => 'Secondary brand theme color'
+            ],
+            'color_sidebar_bg' => [
+                'value' => null,
+                'type' => 'string',
+                'description' => 'Custom sidebar background color'
+            ],
+            'font_heading' => [
+                'value' => 'Instrument Sans',
+                'type' => 'string',
+                'description' => 'Font family for headings'
+            ],
+            'font_body' => [
+                'value' => 'Instrument Sans',
+                'type' => 'string',
+                'description' => 'Font family for body text'
+            ],
+            'ui_radius' => [
+                'value' => '0.5rem',
+                'type' => 'string',
+                'description' => 'Global border radius for UI elements'
+            ],
+            'ui_sidebar_style' => [
+                'value' => 'solid',
+                'type' => 'string',
+                'description' => 'Visual style of the sidebar (solid, glass, minimal)'
+            ],
+            'font_size_base' => [
+                'value' => '16px',
+                'type' => 'string',
+                'description' => 'Base font size for the application'
+            ],
+            'ui_button_padding' => [
+                'value' => '0.75rem 1.5rem',
+                'type' => 'string',
+                'description' => 'Default padding for buttons'
+            ],
+
+            'text_portal_name' => [
+                'value' => 'Illimi Portal',
+                'type' => 'string',
+                'description' => 'Display name of the portal'
+            ],
+            'text_login_title' => [
+                'value' => 'Sign in to continue',
+                'type' => 'string',
+                'description' => 'Heading on the login screen'
+            ],
+            'text_login_subtitle' => [
+                'value' => 'Enter your credentials to access your account',
+                'type' => 'string',
+                'description' => 'Subtext on the login screen'
+            ],
+            'text_footer_copy' => [
+                'value' => '© ' . date('Y') . ' Illimi. All rights reserved.',
+                'type' => 'string',
+                'description' => 'Copyright text in the footer'
+            ],
         ];
     }
+
 
     private function getDefaultFeatures(Organization $org): array
     {

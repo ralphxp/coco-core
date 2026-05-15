@@ -9,4 +9,7 @@ use Spatie\Permission\Models\Role as R;
 class Role extends R 
 {
     use BelongsToOrganization;
+
+    protected bool $skipOrganizationScopeOnFetch = true;
+    protected bool $skipOrganizationScopeCreate = false;
 }

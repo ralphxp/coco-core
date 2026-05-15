@@ -50,30 +50,7 @@ Route::prefix('')->group(function () {
 });
 
 
-Route::prefix('/core')
-    ->middleware([
-        'api.key',
-        'request.validate',
-        'xss.protect',
-        'sql.prevent',
-        'activity.detect',
-        'security.log',
-        'request.log',
-        'exception.log',
-        // 'throttle:codizium_core',
-    ])
-    ->group(function () {
-        Route::apiResource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->only(['store', 'show']);
 
-        // app settings route
-        Route::prefix('settings')->name('settings.')->group(function () {
-            Route::get('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
-            Route::get('{setting}', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'show'])->name('show');
-            Route::put('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'update'])->name('update');
-            Route::patch('{setting}/reset', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
-        });
-    });
-Route::apiResource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class);
 
 Route::middleware(['auth:sanctum'])
     ->group(function () {
@@ -127,7 +104,17 @@ Route::middleware(['auth:sanctum'])
             ->group(function () {
                 // api routes
                 Route::apiResource('users', \Codizium\Core\Controllers\API\UserAPIController::class);
+                Route::apiResource('settings/users', \Codizium\Core\Controllers\API\Settings\SystemUserApiController::class)
+                    ->withoutMiddleware('auth:sanctum')
+                    ->middleware(['auth', 'rbac:admin|organization-admin']);
+                Route::post('settings/roles', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'storeRole'])
+                    ->withoutMiddleware('auth:sanctum')
+                    ->middleware(['auth', 'rbac:admin|organization-admin']);
+                Route::post('settings/permissions', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'storePermission'])
+                    ->withoutMiddleware('auth:sanctum')
+                    ->middleware(['auth', 'rbac:admin|organization-admin']);
                 Route::post('lookup/username', [\Codizium\Core\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
+
 
                 // member routes
                 Route::get('members', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'organizationMembers'])->name('members.organization');
@@ -222,3 +209,30 @@ Route::middleware(['auth:sanctum'])
                 });
             });
     });
+
+// API Key Protected Core Routes (Wildcard matches like {setting} should be at the bottom)
+Route::prefix('/core')
+    ->middleware([
+        'api.key',
+        'request.validate',
+        'xss.protect',
+        'sql.prevent',
+        'activity.detect',
+        'security.log',
+        'request.log',
+        'exception.log',
+        // 'throttle:codizium_core',
+    ])
+    ->group(function () {
+        Route::apiResource('organizations', \Codizium\Core\Controllers\API\OrganizationAPIController::class)->only(['store', 'show']);
+
+        // app settings route
+        Route::prefix('settings')->name('settings.')->group(function () {
+            Route::get('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'index'])->name('index');
+            Route::get('{setting}', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'show'])->name('show');
+            Route::put('/', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'update'])->name('update');
+            Route::patch('{setting}/reset', [\Codizium\Core\Controllers\API\AppSettingsAPIController::class, 'reset'])->name('reset');
+        });
+    });
+
+Route::apiResource('features', \Codizium\Core\Controllers\API\FeatureAPIController::class);
