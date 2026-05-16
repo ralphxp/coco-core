@@ -106,13 +106,13 @@ Route::middleware(['auth:sanctum'])
                 Route::apiResource('users', \Codizium\Core\Controllers\API\UserAPIController::class);
                 Route::apiResource('settings/users', \Codizium\Core\Controllers\API\Settings\SystemUserApiController::class)
                     ->withoutMiddleware('auth:sanctum')
-                    ->middleware(['auth', 'rbac:admin|organization-admin']);
+                    ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:60,1']);
                 Route::post('settings/roles', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'storeRole'])
                     ->withoutMiddleware('auth:sanctum')
-                    ->middleware(['auth', 'rbac:admin|organization-admin']);
+                    ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:30,1']);
                 Route::post('settings/permissions', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'storePermission'])
                     ->withoutMiddleware('auth:sanctum')
-                    ->middleware(['auth', 'rbac:admin|organization-admin']);
+                    ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:30,1']);
                 Route::post('lookup/username', [\Codizium\Core\Controllers\API\UserAPIController::class, 'lookupUsername'])->name('username-lookup');
 
 

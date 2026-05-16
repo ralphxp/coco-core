@@ -4,7 +4,7 @@ namespace Codizium\Core\Controllers\API;
 use Codizium\Core\Controllers\BaseController;
 use Codizium\Core\Models\Organization;
 use Illuminate\Http\Request;
-use Codizium\Core\Models\Role;
+use Spatie\Permission\Models\Role;
 
 class RoleAPIController extends BaseController
 {

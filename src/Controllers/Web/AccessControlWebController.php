@@ -4,8 +4,8 @@ namespace Codizium\Core\Controllers\Web;
 
 use Codizium\Core\Controllers\BaseController;
 use Codizium\Core\Events\CoreEntityChanged;
-use Codizium\Core\Models\Permission;
-use Codizium\Core\Models\Role;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Codizium\Core\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;

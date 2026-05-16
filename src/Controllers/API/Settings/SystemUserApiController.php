@@ -3,22 +3,32 @@
 namespace Codizium\Core\Controllers\API\Settings;
 
 use Codizium\Core\Controllers\BaseController;
-use Codizium\Core\Models\Role;
-use Codizium\Core\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Models\Permission;
 use Codizium\Core\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\PermissionRegistrar;
+use Codizium\Core\Models\Organization;
 
 class SystemUserApiController extends BaseController
 {
-    public function index(Request $request)
-    {
-        $organizationId = auth()->user()->organization_id;
+    private const MAX_PER_PAGE = 100;
 
-        $query = User::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-            ->with(['roles', 'permissions']);
+    private const SORT_FIELDS = [
+        'created_at',
+        'name',
+        'email',
+        'phone',
+        'role',
+    ];
+
+    public function index(Organization $organization, Request $request)
+    {
+        $organizationId = $organization->id;
+
+        $query = User::with(['roles:id,name', 'permissions:id,name']);
 
         if ($organizationId) {
             $query->where('users.organization_id', $organizationId);
@@ -33,48 +43,28 @@ class SystemUserApiController extends BaseController
         }
 
         if ($request->filled('role')) {
-            $selectedRole = $request->input('role');
-            $query->whereExists(function ($sub) use ($selectedRole, $organizationId) {
-                $sub->selectRaw('1')
-                    ->from('model_has_roles')
-                    ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                    ->whereColumn('model_has_roles.model_id', 'users.id')
-                    ->whereIn('model_has_roles.model_type', [
-                        User::class,
-                        \App\Models\User::class,
-                        'user',
-                    ])
-                    ->where('roles.name', $selectedRole)
-                    ->where('roles.guard_name', config('auth.defaults.guard', 'web'))
-                    ->where(function ($q) use ($organizationId) {
-                        $q->whereNull('roles.organization_id');
-                        if ($organizationId) {
-                            $q->orWhere('roles.organization_id', $organizationId);
-                        }
-                    });
-            });
+            $query->role($request->input('role'));
         }
 
         // Sorting
-        $sortField = $request->input('sort_by', 'created_at');
-        $sortOrder = $request->input('sort_order', 'desc');
+        $sortField = (string) $request->input('sort_by', 'created_at');
+        if (!in_array($sortField, self::SORT_FIELDS, true)) {
+            $sortField = 'created_at';
+        }
+
+        $sortOrder = strtolower((string) $request->input('sort_order', 'desc'));
+        $sortOrder = in_array($sortOrder, ['asc', 'desc'], true) ? $sortOrder : 'desc';
 
         if ($sortField === 'role') {
             $query->orderBy(
                 Role::select('name')
                     ->join('model_has_roles', 'roles.id', '=', 'model_has_roles.role_id')
                     ->whereColumn('model_has_roles.model_id', 'users.id')
-                    ->whereIn('model_has_roles.model_type', [
-                        User::class,
-                        \App\Models\User::class,
-                        'user',
-                    ])
+                    ->whereIn('model_has_roles.model_type', [User::class, \App\Models\User::class, 'user'])
                     ->where('roles.guard_name', config('auth.defaults.guard', 'web'))
                     ->where(function ($q) use ($organizationId) {
-                        $q->whereNull('roles.organization_id');
-                        if ($organizationId) {
-                            $q->orWhere('roles.organization_id', $organizationId);
-                        }
+                        $q->whereNull('roles.organization_id')
+                          ->orWhere('roles.organization_id', $organizationId);
                     })
                     ->orderBy('name', 'asc')
                     ->limit(1),
@@ -84,106 +74,26 @@ class SystemUserApiController extends BaseController
             $query->orderBy("users.{$sortField}", $sortOrder);
         }
 
-        $users = $query->paginate(25);
+        $perPage = (int) $request->input('per_page', 25);
+        $perPage = max(1, min(self::MAX_PER_PAGE, $perPage));
+        $users = $query->paginate($perPage);
 
-        $userIds = collect($users->items())
-            ->pluck('id')
-            ->filter()
-            ->values()
-            ->all();
-
-        if (!empty($userIds)) {
-            $rolesByUser = Role::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->select([
-                    'model_has_roles.model_id as model_id',
-                    'roles.id',
-                    'roles.name',
-                ])
-                ->join('model_has_roles', 'model_has_roles.role_id', '=', 'roles.id')
-                ->whereIn('model_has_roles.model_id', $userIds)
-                ->whereIn('model_has_roles.model_type', [
-                    User::class,
-                    \App\Models\User::class,
-                    'user',
-                ])
-                ->when($organizationId, function ($query) use ($organizationId) {
-                    $query->where(function ($q) use ($organizationId) {
-                        $q->whereNull('roles.organization_id')
-                          ->orWhere('roles.organization_id', $organizationId);
-                    });
-                })
-                ->where('roles.guard_name', config('auth.defaults.guard', 'web'))
-                ->get()
-                ->groupBy('model_id');
-
-            $permissionsByUser = Permission::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->select([
-                    'model_has_permissions.model_id as model_id',
-                    'permissions.id',
-                    'permissions.name',
-                ])
-                ->join('model_has_permissions', 'model_has_permissions.permission_id', '=', 'permissions.id')
-                ->whereIn('model_has_permissions.model_id', $userIds)
-                ->whereIn('model_has_permissions.model_type', [
-                    User::class,
-                    \App\Models\User::class,
-                    'user',
-                ])
-                ->when($organizationId, function ($query) use ($organizationId) {
-                    $query->where(function ($q) use ($organizationId) {
-                        $q->whereNull('permissions.organization_id')
-                          ->orWhere('permissions.organization_id', $organizationId);
-                    });
-                })
-                ->where('permissions.guard_name', config('auth.defaults.guard', 'web'))
-                ->get()
-                ->groupBy('model_id');
-
-            $users->setCollection(
-                $users->getCollection()->map(function ($user) use ($rolesByUser, $permissionsByUser) {
-                    $payload = $user->toArray();
-                    $payload['roles'] = collect($rolesByUser->get($user->id, []))
-                        ->map(fn ($row) => ['id' => $row->id, 'name' => $row->name])
-                        ->values()
-                        ->all();
-                    $payload['permissions'] = collect($permissionsByUser->get($user->id, []))
-                        ->map(fn ($row) => ['id' => $row->id, 'name' => $row->name])
-                        ->values()
-                        ->all();
-                    return $payload;
-                })
-            );
-        }
-
-        $rolesQuery = Role::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)->orderBy('name');
-        if ($organizationId) {
-            $rolesQuery->where(function ($q) use ($organizationId) {
+        // Fetch available roles and permissions for the organization
+        $roles = Role::where(function($q) use ($organizationId) {
                 $q->where('organization_id', $organizationId)
                   ->orWhereNull('organization_id');
-            });
-        } else {
-            $rolesQuery->whereNull('organization_id');
-        }
+            })
+            ->when($request->filled('role_search'), fn($q) => $q->where('name', 'like', "%{$request->role_search}%"))
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
-        if ($request->filled('role_search')) {
-            $rolesQuery->where('name', 'like', "%{$request->role_search}%");
-        }
-        $roles = $rolesQuery->get(['id', 'name']);
-
-        $permissionsQuery = Permission::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)->orderBy('name');
-        if ($organizationId) {
-            $permissionsQuery->where(function ($q) use ($organizationId) {
+        $permissions = Permission::where(function($q) use ($organizationId) {
                 $q->where('organization_id', $organizationId)
                   ->orWhereNull('organization_id');
-            });
-        } else {
-            $permissionsQuery->whereNull('organization_id');
-        }
-
-        if ($request->filled('permission_search')) {
-            $permissionsQuery->where('name', 'like', "%{$request->permission_search}%");
-        }
-        $permissions = $permissionsQuery->get(['id', 'name']);
+            })
+            ->when($request->filled('permission_search'), fn($q) => $q->where('name', 'like', "%{$request->permission_search}%"))
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return response()->json([
             'users' => $users,
@@ -216,37 +126,17 @@ class SystemUserApiController extends BaseController
             'organization_id' => $organizationId,
         ]);
 
-        if (isset($validated['roles']) && !empty($validated['roles'])) {
-            $roleNames = Role::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->whereIn('id', $validated['roles'])
-                ->where(function ($q) use ($organizationId) {
-                    $q->where('organization_id', $organizationId)->orWhereNull('organization_id');
-                })
-                ->pluck('name')
-                ->values()
-                ->all();
-
-            if (count($roleNames) !== count($validated['roles'])) {
-                return response()->json(['message' => 'One or more selected roles are not available in this organization.'], 422);
-            }
-
+        if (!empty($validated['roles'])) {
+            $roleNames = Role::whereIn('id', $validated['roles'])
+                ->where(fn($q) => $q->where('organization_id', $organizationId)->orWhereNull('organization_id'))
+                ->pluck('name');
             $user->syncRoles($roleNames);
         }
 
-        if (isset($validated['permissions']) && !empty($validated['permissions'])) {
-            $permissionNames = Permission::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->whereIn('id', $validated['permissions'])
-                ->where(function ($q) use ($organizationId) {
-                    $q->where('organization_id', $organizationId)->orWhereNull('organization_id');
-                })
-                ->pluck('name')
-                ->values()
-                ->all();
-
-            if (count($permissionNames) !== count($validated['permissions'])) {
-                return response()->json(['message' => 'One or more selected permissions are not available in this organization.'], 422);
-            }
-
+        if (!empty($validated['permissions'])) {
+            $permissionNames = Permission::whereIn('id', $validated['permissions'])
+                ->where(fn($q) => $q->where('organization_id', $organizationId)->orWhereNull('organization_id'))
+                ->pluck('name');
             $user->syncPermissions($permissionNames);
         }
 
@@ -298,36 +188,16 @@ class SystemUserApiController extends BaseController
         $user->update($updateData);
 
         if (isset($validated['roles'])) {
-            $roleNames = Role::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->whereIn('id', $validated['roles'])
-                ->where(function ($q) use ($organizationId) {
-                    $q->where('organization_id', $organizationId)->orWhereNull('organization_id');
-                })
-                ->pluck('name')
-                ->values()
-                ->all();
-
-            if (count($roleNames) !== count($validated['roles'])) {
-                return response()->json(['message' => 'One or more selected roles are not available in this organization.'], 422);
-            }
-
+            $roleNames = Role::whereIn('id', $validated['roles'])
+                ->where(fn($q) => $q->where('organization_id', $organizationId)->orWhereNull('organization_id'))
+                ->pluck('name');
             $user->syncRoles($roleNames);
         }
 
         if (isset($validated['permissions'])) {
-            $permissionNames = Permission::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class)
-                ->whereIn('id', $validated['permissions'])
-                ->where(function ($q) use ($organizationId) {
-                    $q->where('organization_id', $organizationId)->orWhereNull('organization_id');
-                })
-                ->pluck('name')
-                ->values()
-                ->all();
-
-            if (count($permissionNames) !== count($validated['permissions'])) {
-                return response()->json(['message' => 'One or more selected permissions are not available in this organization.'], 422);
-            }
-
+            $permissionNames = Permission::whereIn('id', $validated['permissions'])
+                ->where(fn($q) => $q->where('organization_id', $organizationId)->orWhereNull('organization_id'))
+                ->pluck('name');
             $user->syncPermissions($permissionNames);
         }
 
@@ -365,13 +235,15 @@ class SystemUserApiController extends BaseController
 
     public function storeRole(Request $request)
     {
+        $organizationId = auth()->user()?->organization_id;
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255'],
         ]);
 
         $role = Role::create([
             'name' => strtolower(str_replace(' ', '-', $validated['name'])),
-            'guard_name' => 'web'
+            'guard_name' => 'web',
+            'organization_id' => $organizationId,
         ]);
 
         return response()->json(['message' => 'Role created successfully.', 'data' => ['id' => $role->id, 'name' => $role->name]], 201);
@@ -379,13 +251,15 @@ class SystemUserApiController extends BaseController
 
     public function storePermission(Request $request)
     {
+        $organizationId = auth()->user()?->organization_id;
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255'],
         ]);
 
         $permission = Permission::create([
             'name' => strtolower(str_replace(' ', '-', $validated['name'])),
-            'guard_name' => 'web'
+            'guard_name' => 'web',
+            'organization_id' => $organizationId,
         ]);
 
         return response()->json(['message' => 'Permission created successfully.', 'data' => ['id' => $permission->id, 'name' => $permission->name]], 201);

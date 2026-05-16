@@ -3,8 +3,8 @@
 namespace Codizium\Core\Controllers\Web;
 
 use Codizium\Core\Models\MemberRequest;
-use Codizium\Core\Models\Permission;
-use Codizium\Core\Models\Role;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Codizium\Core\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Routing\Controller;
