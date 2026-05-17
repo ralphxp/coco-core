@@ -148,6 +148,10 @@ class CoreJsonResponse
                 'from' => $paginator->firstItem(),
                 'to' => $paginator->lastItem(),
             ];
+            // Standardized list payload for clients: always provide a flat array of items.
+            // Keep the original `data` shape intact for backward compatibility.
+            $resolved = $data->resolve($this->request ?? request());
+            $responseData['items'] = is_array($resolved) && array_key_exists('data', $resolved) ? $resolved['data'] : $resolved;
         } elseif ($data instanceof LengthAwarePaginator) {
             $responseData['pagination'] = [
                 'current_page' => $data->currentPage(),
@@ -157,6 +161,9 @@ class CoreJsonResponse
                 'from' => $data->firstItem(),
                 'to' => $data->lastItem(),
             ];
+            // Standardized list payload for clients: always provide a flat array of items.
+            // Keep the original `data` shape intact for backward compatibility.
+            $responseData['items'] = $data->items();
         }
 
         return $this->buildResponse($responseData, $statusCode, $headers);

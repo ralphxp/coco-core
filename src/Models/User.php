@@ -81,12 +81,6 @@ class User extends Authenticatable
 
     protected $guard_name = 'web';
 
-
-    public function member()
-    {
-        return $this->hasOne(\Codizium\Core\Models\Member::class, 'user_id', 'id');
-    }
-
     public function account()
     {
         return $this->hasOne(\Codizium\Finance\Models\Account::class, 'user_id', 'id');
@@ -102,23 +96,9 @@ class User extends Authenticatable
         return $this->hasMany(\Codizium\Core\Models\Organization::class, 'owner_id', 'id');
     }
 
-    public function member_requests()
-    {
-        return $this->hasMany(\Codizium\Core\Models\MemberRequest::class, 'user_id', 'id');
-    }
-
-    public function hasMemberRequestPending(): bool
-    {
-        $organizationId = $this->organization_id;
-        return $this->member_requests()
-            ->where('organization_id', $organizationId)
-            ->where('status', 'pending')
-            ->exists();
-    }
-
     public function isMemberOfOrganization(string $organizationId): bool
     {
-        return $this->member && $this->member->organization_id === $organizationId;
+        return (string) $this->organization_id === (string) $organizationId;
     }
 
     public function saveboxes()

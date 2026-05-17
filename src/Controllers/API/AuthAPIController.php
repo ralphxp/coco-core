@@ -22,9 +22,7 @@ use Codizium\Core\Helpers\CoreJsonResponse;
 use Codizium\Core\Requests\CreateUserRequest;
 use Codizium\Core\Jobs\SendOtpJob;
 use Codizium\Core\Jobs\SendLoginNotificationJob;
-use Codizium\Core\Models\MemberRequest;
 use Codizium\Core\Resources\UserResource;
-use Codizium\Core\Services\MemberService;
 use Codizium\Finance\Services\AccountService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
@@ -45,8 +43,7 @@ class AuthAPIController extends BaseController
     public function __construct(
         AuthServiceInterface $authService,
         protected AccountService $accountService,
-        protected PaystackManager $paystackManager,
-        protected MemberService $memberService
+        protected PaystackManager $paystackManager
     ) {
         parent::__construct();
         $this->authService = $authService;
@@ -269,20 +266,6 @@ class AuthAPIController extends BaseController
             //     $user->assignRole('member'); // Default role
             // }
 
-            // Create member request
-            Log::info('Creating member request for new user', ['user_id' => $user->id, 'email' => $email]);
-            $memberRequest = MemberRequest::create([
-                'user_id' => $user->id,
-                'organization_id' => $org->id,
-                'first_name' => $validated['first_name'],
-                'last_name' => $validated['last_name'],
-                'email' => $email,
-                'phone_number' => $validated['phone'],
-                'status' => 'approved',
-            ]);
-
-            Log::info('Member request created and approved', ['member_request_id' => $memberRequest->id, 'user_id' => $user->id]);
-
             $paystackCustomer = $this->paystackManager->createOrUpdateCustomer([
                 'email' => $email,
                 'first_name' => $validated['first_name'],
@@ -341,14 +324,6 @@ class AuthAPIController extends BaseController
                     'PAYMENT_ACCOUNT_ERROR'
                 );
             }
-
-            $data['first_name'] = $validated['first_name'];
-            $data['last_name'] = $validated['last_name'];
-            $member = $this->memberService->create($data);
-
-            if ($request->hasFile('avatar')) {
-                $member->attach($request->file('avatar'), 'avatar');
-            }
             // Create auth token
             $token = $user->createToken('auth_token')->plainTextToken;
 
@@ -363,10 +338,6 @@ class AuthAPIController extends BaseController
 
             return $this->response->created([
                 'user' => (new UserResource($user))->toArray($request),
-                'member_request' => [
-                    'id' => $memberRequest->id,
-                    'status' => $memberRequest->status,
-                ],
                 'token' => $token,
                 'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
             ], 'Registration completed successfully!');

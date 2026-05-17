@@ -233,6 +233,43 @@ class SystemUserApiController extends BaseController
         return response()->json(['message' => 'User deleted successfully.']);
     }
 
+    public function removeRole(Request $request, string $userId, string $roleId)
+    {
+        $organizationId = auth()->user()?->organization_id;
+
+        $userQuery = User::withoutGlobalScope(\Codizium\Core\Scopes\OrganizationScope::class);
+        if ($organizationId) {
+            $userQuery->where('organization_id', $organizationId);
+        }
+        $user = $userQuery->findOrFail($userId);
+
+        $role = Role::query()
+            ->whereKey($roleId)
+            ->where(function ($q) use ($organizationId) {
+                $q->whereNull('organization_id')
+                    ->orWhere('organization_id', $organizationId);
+            })
+            ->firstOrFail();
+
+        if ((string) $user->id === (string) auth()->id() && $user->hasRole($role->name)) {
+            // Prevent self lockout: require at least one role remaining.
+            $rolesCount = $user->roles()->count();
+            if ($rolesCount <= 1) {
+                return response()->json([
+                    'message' => 'You cannot remove your last role from your own account.',
+                ], 422);
+            }
+        }
+
+        $user->removeRole($role->name);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return response()->json([
+            'message' => 'Role removed successfully.',
+            'data' => $user->fresh()->load(['roles:id,name', 'permissions:id,name']),
+        ]);
+    }
+
     public function storeRole(Request $request)
     {
         $organizationId = auth()->user()?->organization_id;

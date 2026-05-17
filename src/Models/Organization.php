@@ -76,16 +76,6 @@ class Organization extends Model
         return $this->hasMany(User::class, 'organization_id', 'id');
     }
 
-    public function members()
-    {
-        return $this->hasMany(Member::class, 'organization_id', 'id');
-    }
-
-    public function member_requests()
-    {
-        return $this->hasMany(MemberRequest::class, 'organization_id', 'id');
-    }
-
     public function deposits()
     {
         return $this->hasMany(Deposit::class, 'organization_id', 'id');

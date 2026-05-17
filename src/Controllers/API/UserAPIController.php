@@ -8,7 +8,6 @@ use Codizium\Core\Helpers\CoreJsonResponse;
 use Codizium\Core\Models\User;
 use Codizium\Core\Requests\CreateUserRequest;
 use Codizium\Core\Resources\UserResource;
-use Codizium\Core\Services\MemberService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -61,7 +60,7 @@ class UserAPIController extends BaseController
         }
     }
 
-    public function store(MemberService $memberService, CreateUserRequest $request): JsonResponse
+    public function store(CreateUserRequest $request): JsonResponse
     {
         try {
             $organizationId = $this->resolveOrganizationId($request);
@@ -95,18 +94,6 @@ class UserAPIController extends BaseController
 
             if (!empty($roles)) {
                 $user->syncRoles($roles);
-            }
-
-            if (in_array('member', $roles, true)) {
-                $memberService->create([
-                    'organization_id' => $organizationId,
-                    'user_id' => $user->id,
-                    'first_name' => $validated['first_name'],
-                    'last_name' => $validated['last_name'],
-                    'email' => $validated['email'],
-                    'phone_number' => $validated['phone'],
-                    'status' => 'active',
-                ]);
             }
 
             $user = $user->fresh()->load(['roles:id,name', 'status']);

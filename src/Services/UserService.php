@@ -4,27 +4,12 @@ use Codizium\Core\Models\User;
 
 class UserService
 {
-    protected MemberService $memberService;
-    public function __construct(MemberService $memberService)
-    {
-        $this->memberService = $memberService;
-    }
     public function create(array $data, bool $withMmber = false)
     {
         $data['password'] = bcrypt($data['password'] ?? 'password');
         $data['username'] = $data['username'] ?? strtolower($data['first_name'] . '.' . $data['last_name']) . '1234';
         $data['name'] ??= $data['first_name'] . ' ' . $data['last_name'];
         $user = User::create($data);
-        if ($withMmber) {
-            $this->memberService->create([
-                ...$data,
-                'user_id' => $user->id,
-                'first_name' => $data['first_name'],
-                'last_name' => $data['last_name'],
-                'email' => $data['email']
-            ]);
-            $user->load('member');
-        }
         return $user;
     }
 

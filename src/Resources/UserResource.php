@@ -26,8 +26,6 @@ class UserResource extends JsonResource
             'createdAt' => $this->created_at,
             'updatedAt' => $this->updated_at,
             'status' => $this->isActive() ? 'Active' : 'Inactive',
-            'has_pending_member_request' => $this->hasMemberRequestPending(),
-            'member_request_status' => $this->member_request->status ?? 'pending',
         ];
     }
 }

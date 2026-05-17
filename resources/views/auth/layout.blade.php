@@ -37,6 +37,6 @@
         </div>
     </div>
 </div>
+<script src="{{ asset('assets/js/lib/sweetalert/sweetalert2.all.min.js') }}"></script>
 </body>
 </html>
-

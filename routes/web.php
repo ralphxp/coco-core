@@ -4,13 +4,10 @@ use Codizium\Core\Controllers\Web\AccessControlWebController;
 use Codizium\Core\Controllers\Web\AuthWebController;
 use Codizium\Core\Controllers\Web\CoreWebController;
 use Codizium\Core\Controllers\Web\FeatureWebController;
-use Codizium\Core\Controllers\Web\MemberWebController;
 use Codizium\Core\Controllers\Web\OrganizationCreationController;
 use Codizium\Core\Controllers\Web\ProfileController;
 use Codizium\Core\Controllers\Settings\SystemUserController;
 use Illuminate\Support\Facades\Route;
-
-use Illimi\IllimiCore\Controllers\Edu\DashboardController;
 
 $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
 
@@ -18,7 +15,6 @@ $corePrefix = trim(config('coco.route_prefix', 'core'), '/');
 Route::middleware(['auth', 'web'])
     ->group(function () {
         Route::view('/', 'home')->name('core.home');
-        Route::get('/home', [DashboardController::class, 'index'])->name('home');
 
         Route::resource('me', ProfileController::class);
         Route::get('settings/users', [SystemUserController::class, 'index'])
@@ -77,18 +73,6 @@ Route::middleware(['auth', 'throttle:codizium_core'])
                 Route::delete('access-control/permissions/{permission}', [AccessControlWebController::class, 'destroyPermission'])->name('access-control.permissions.destroy');
                 Route::put('access-control/users/roles', [AccessControlWebController::class, 'syncUserRoles'])->name('access-control.users.roles.sync');
                 Route::put('access-control/users/permissions', [AccessControlWebController::class, 'syncUserPermissions'])->name('access-control.users.permissions.sync');
-
-                Route::get('members', [MemberWebController::class, 'index'])->name('members');
-                Route::get('members/{id}/profile', [MemberWebController::class, 'showMember'])->name('members.show');
-                Route::post('members/{id}/profile/field', [MemberWebController::class, 'updateMemberProfileField'])->name('members.profile.field.update');
-                Route::post('members/{id}/profile/avatar', [MemberWebController::class, 'uploadMemberAvatar'])->name('members.profile.avatar.upload');
-                Route::put('members/{id}', [MemberWebController::class, 'update'])->name('members.update');
-                Route::get('membership/requests', [MemberWebController::class, 'memberRequests'])->name('members.requests');
-                Route::get('membership/requests/{id}/profile', [MemberWebController::class, 'showMemberRequest'])->name('members.requests.show');
-                Route::post('membership/requests/{id}/profile/field', [MemberWebController::class, 'updateMemberRequestProfileField'])->name('members.requests.profile.field.update');
-                Route::post('membership/requests/{id}/profile/avatar', [MemberWebController::class, 'uploadMemberRequestAvatar'])->name('members.requests.profile.avatar.upload');
-                Route::post('membership/{id}/approve', [MemberWebController::class, 'approveMembership'])->name('members.requests.approve');
-                Route::post('membership/{id}/reject', [MemberWebController::class, 'rejectMembership'])->name('members.requests.reject');
 
                 Route::get('features', [FeatureWebController::class, 'index'])->name('features.index');
                 Route::post('features/toggle', [FeatureWebController::class, 'toggle'])->name('features.toggle');

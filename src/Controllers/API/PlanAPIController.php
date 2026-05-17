@@ -63,6 +63,9 @@ class PlanAPIController extends BaseController
     public function index(Request $request): JsonResponse
     {
         try {
+            $user = $request->user();
+            abort_unless($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'organization-admin', 'admin']), 403);
+
             $query = Plan::query();
 
             // Apply filters
@@ -75,7 +78,8 @@ class PlanAPIController extends BaseController
             }
 
             // Pagination
-            $perPage = $request->get('per_page', 15);
+            $perPage = (int) $request->get('per_page', 15);
+            $perPage = max(1, min(100, $perPage));
             $plans = $query->paginate($perPage);
 
             return $this->response->success($plans, "Plans retrieved successfully");
@@ -96,6 +100,9 @@ class PlanAPIController extends BaseController
     public function store(Request $request): JsonResponse
     {
         try {
+            $user = $request->user();
+            abort_unless($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'organization-admin', 'admin']), 403);
+
             $payload = $this->normalizedPayload($request);
 
             $validator = Validator::make($payload, [
@@ -150,6 +157,9 @@ class PlanAPIController extends BaseController
     public function update(Request $request, $id): JsonResponse
     {
         try {
+            $user = $request->user();
+            abort_unless($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'organization-admin', 'admin']), 403);
+
             $plan = Plan::findOrFail($id);
             $previous = $this->planPayload($plan);
 
@@ -198,6 +208,9 @@ class PlanAPIController extends BaseController
     public function destroy($id): JsonResponse
     {
         try {
+            $user = request()->user();
+            abort_unless($user && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['super-admin', 'organization-admin', 'admin']), 403);
+
             $plan = Plan::findOrFail($id);
             $payload = $this->planPayload($plan);
 

@@ -107,6 +107,9 @@ Route::middleware(['auth:sanctum'])
                 Route::apiResource('settings/users', \Codizium\Core\Controllers\API\Settings\SystemUserApiController::class)
                     ->withoutMiddleware('auth:sanctum')
                     ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:60,1']);
+                Route::delete('settings/users/{userId}/roles/{roleId}', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'removeRole'])
+                    ->withoutMiddleware('auth:sanctum')
+                    ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:30,1']);
                 Route::post('settings/roles', [\Codizium\Core\Controllers\API\Settings\SystemUserApiController::class, 'storeRole'])
                     ->withoutMiddleware('auth:sanctum')
                     ->middleware(['auth', 'rbac:admin|organization-admin', 'throttle:30,1']);
@@ -117,24 +120,16 @@ Route::middleware(['auth:sanctum'])
 
 
                 // member routes
-                Route::get('members', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'organizationMembers'])->name('members.organization');
-        Route::put('members/my-profile', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'updateMyProfile'])->name('members.my-profile.update');
-                Route::get('members/{org}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'index'])->name('members.index');
-                // Route::resource('members', \Codizium\Core\Controllers\API\MemberAPIController::class)->except(['edit', 'create']);
 
-                // Roles
-                Route::apiResource('roles', RoleAPIController::class)->except(['show']);
-                Route::get('roles/{role}/permissions', [RoleAPIController::class, 'getPermissions']);
-                Route::apiResource('permissions', PermissionAPIController::class)->except(['show']);
-
-                // KYC routes
-                Route::prefix('members/{org}/kyc')->name('members.kyc.')->group(function () {
-                    Route::post('/submit', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'submitKyc'])->name('submit');
-                    Route::post('/update', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'updateKyc'])->name('update');
-                    Route::get('/status', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'getKycStatus'])->name('status');
-                    Route::post('/verify/{memberId}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'verifyKyc'])->name('verify');
-                    Route::post('/admin-submit/{memberId}', [\Codizium\Core\Controllers\API\MemberAPIController::class, 'adminSubmitKyc'])->name('admin-submit');
-                });
+                // Roles / Permissions (sensitive admin surface)
+                Route::apiResource('roles', RoleAPIController::class)
+                    ->except(['show'])
+                    ->middleware(['throttle:60,1']);
+                Route::get('roles/{role}/permissions', [RoleAPIController::class, 'getPermissions'])
+                    ->middleware(['throttle:60,1']);
+                Route::apiResource('permissions', PermissionAPIController::class)
+                    ->except(['show'])
+                    ->middleware(['throttle:60,1']);
 
                 // organization route
                 Route::apiResource('org', \Codizium\Core\Controllers\API\OrganizationAPIController::class);
