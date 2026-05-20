@@ -34,6 +34,7 @@ use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\DB;
 
 class AuthAPIController extends BaseController
 {
@@ -333,11 +334,21 @@ class AuthAPIController extends BaseController
             // Fire registered event
             event(new Registered($user));
 
+            $memberRequest = DB::table('core_member_request')
+                ->where('organization_id', $org->id)
+                ->where('user_id', $user->id)
+                ->orderByDesc('created_at')
+                ->first();
+
             Log::info('User registered successfully', ['user_id' => $user->id, 'email' => $email]);
             \DB::commit();
 
             return $this->response->created([
                 'user' => (new UserResource($user))->toArray($request),
+                'approval' => [
+                    'status' => $memberRequest->status ?? 'pending',
+                    'member_request_id' => $memberRequest->id ?? null,
+                ],
                 'token' => $token,
                 'expires_at' => now()->addMinutes($this->authTokenTtlMinutes())->toISOString(),
             ], 'Registration completed successfully!');

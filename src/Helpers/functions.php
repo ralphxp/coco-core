@@ -2,6 +2,7 @@
 
 use Codizium\Core\Core;
 use Codizium\Core\Models\Organization;
+use Codizium\Core\Services\CSecure;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\{DB, Log, Storage};
 
@@ -245,5 +246,12 @@ if (!function_exists('concat')) {
         }
 
         return $str;
+    }
+}
+
+if (!function_exists('secureResponse')) {
+    function secureResponse(array $data, string $userId): string
+    {
+        return app(CSecure::class)->secureResponse($data, $userId);
     }
 }

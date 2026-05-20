@@ -38,6 +38,13 @@ return [
         'sql_injection_prevention' => true,
         'encryption_enabled' => true,
     ],
+
+    'secure_response' => [
+        'enabled' => env('CS_SECURE_RESPONSE_ENABLED', true),
+        'secret_key' => env('CS_SERVER_SECRET_KEY', ''),
+        'compression_level' => env('CS_SECURE_RESPONSE_COMPRESSION_LEVEL', 9),
+        'ttl_minutes' => env('CS_SECURE_RESPONSE_TTL_MINUTES', 10),
+    ],
     
     // Audit Settings
     'audit' => [

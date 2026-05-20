@@ -3,6 +3,7 @@
 namespace Codizium\Core\Providers;
 
 use Codizium\Core\Core;
+use Codizium\Core\Console\GenerateCSecureKeysCommand;
 use Codizium\Core\Managers\CoreModuleManager;
 use Codizium\Core\Events\AuthActivityChanged;
 use Codizium\Core\Interfaces\AuthServiceInterface;
@@ -11,6 +12,7 @@ use Codizium\Core\Middlewares\EnsureKycVerified;
 use Codizium\Core\Models\Organization;
 use Codizium\Core\Support\FeatureRegistry;
 use Codizium\Core\Services\AuthService;
+use Codizium\Core\Services\CSecure;
 use Codizium\Core\Services\ReferralService;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,7 +27,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 use Illuminate\Support\Facades\Event;
 use Spatie\Permission\Models\Role;
 use View;
-use Cache;
+use Illuminate\Support\Facades\Cache;
 
 class CoreServiceProvider extends ServiceProvider
 {
@@ -38,6 +40,9 @@ class CoreServiceProvider extends ServiceProvider
             return new Core;
         });
         $this->app->bind(AuthServiceInterface::class, AuthService::class);
+        $this->app->singleton(CSecure::class, function () {
+            return new CSecure();
+        });
         $this->app->bind(ReferralService::class, function () {
             return new ReferralService();
         });
@@ -119,6 +124,12 @@ class CoreServiceProvider extends ServiceProvider
         $this->registerBladeDirectives();
         $this->registerEventListeners();
         $this->registerMenu();
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                GenerateCSecureKeysCommand::class,
+            ]);
+        }
     }
 
     protected function registerMenu()
@@ -234,7 +245,7 @@ class CoreServiceProvider extends ServiceProvider
                 return;
             }
 
-            if(Cache::has('roles_seeded')){
+            if (Cache::get('roles_seeded', false)) {
                 return;
             }
 
