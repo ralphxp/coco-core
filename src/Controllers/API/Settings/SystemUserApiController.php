@@ -3,6 +3,7 @@
 namespace Codizium\Core\Controllers\API\Settings;
 
 use Codizium\Core\Controllers\BaseController;
+use Codizium\Core\Traits\SecureResponse;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
 use Codizium\Core\Models\User;
@@ -14,6 +15,8 @@ use Codizium\Core\Models\Organization;
 
 class SystemUserApiController extends BaseController
 {
+    use SecureResponse;
+
     private const MAX_PER_PAGE = 100;
 
     private const SORT_FIELDS = [
@@ -95,11 +98,11 @@ class SystemUserApiController extends BaseController
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return response()->json([
+        return $this->respondWithSecurity([
             'users' => $users,
             'roles' => $roles,
             'permissions' => $permissions
-        ]);
+        ], 'Settings users retrieved successfully.', 200, $request);
     }
 
     public function store(Request $request)
@@ -150,7 +153,12 @@ class SystemUserApiController extends BaseController
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return response()->json(['message' => 'User created successfully.', 'data' => $user->fresh()->load(['roles', 'permissions'])], 201);
+        return $this->respondWithSecurity(
+            $user->fresh()->load(['roles', 'permissions']),
+            'User created successfully.',
+            201,
+            $request
+        );
     }
 
     public function update(Request $request, string $id)
@@ -211,7 +219,12 @@ class SystemUserApiController extends BaseController
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return response()->json(['message' => 'User updated successfully.', 'data' => $user->fresh()->load(['roles', 'permissions'])]);
+        return $this->respondWithSecurity(
+            $user->fresh()->load(['roles', 'permissions']),
+            'User updated successfully.',
+            200,
+            $request
+        );
     }
 
     public function destroy(string $id)
@@ -225,12 +238,17 @@ class SystemUserApiController extends BaseController
         $user = $userQuery->findOrFail($id);
         
         if ($user->id === auth()->id()) {
-            return response()->json(['message' => 'You cannot delete your own account.'], 403);
+            return $this->respondErrorWithSecurity(
+                'You cannot delete your own account.',
+                403,
+                [],
+                request()
+            );
         }
 
         $user->delete();
 
-        return response()->json(['message' => 'User deleted successfully.']);
+        return $this->respondWithSecurity(null, 'User deleted successfully.', 200, request());
     }
 
     public function removeRole(Request $request, string $userId, string $roleId)
@@ -255,19 +273,24 @@ class SystemUserApiController extends BaseController
             // Prevent self lockout: require at least one role remaining.
             $rolesCount = $user->roles()->count();
             if ($rolesCount <= 1) {
-                return response()->json([
-                    'message' => 'You cannot remove your last role from your own account.',
-                ], 422);
+                return $this->respondErrorWithSecurity(
+                    'You cannot remove your last role from your own account.',
+                    422,
+                    [],
+                    $request
+                );
             }
         }
 
         $user->removeRole($role->name);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        return response()->json([
-            'message' => 'Role removed successfully.',
-            'data' => $user->fresh()->load(['roles:id,name', 'permissions:id,name']),
-        ]);
+        return $this->respondWithSecurity(
+            $user->fresh()->load(['roles:id,name', 'permissions:id,name']),
+            'Role removed successfully.',
+            200,
+            $request
+        );
     }
 
     public function storeRole(Request $request)
@@ -283,7 +306,12 @@ class SystemUserApiController extends BaseController
             'organization_id' => $organizationId,
         ]);
 
-        return response()->json(['message' => 'Role created successfully.', 'data' => ['id' => $role->id, 'name' => $role->name]], 201);
+        return $this->respondWithSecurity(
+            ['id' => $role->id, 'name' => $role->name],
+            'Role created successfully.',
+            201,
+            $request
+        );
     }
 
     public function storePermission(Request $request)
@@ -299,6 +327,11 @@ class SystemUserApiController extends BaseController
             'organization_id' => $organizationId,
         ]);
 
-        return response()->json(['message' => 'Permission created successfully.', 'data' => ['id' => $permission->id, 'name' => $permission->name]], 201);
+        return $this->respondWithSecurity(
+            ['id' => $permission->id, 'name' => $permission->name],
+            'Permission created successfully.',
+            201,
+            $request
+        );
     }
 }

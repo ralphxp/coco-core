@@ -1,239 +1,615 @@
 @php
-    $status = strtoupper((string) ($receipt['document']['status'] ?? $receipt['payment']['status'] ?? 'COMPLETED'));
+    $status = strtolower((string) ($receipt['document']['status'] ?? $receipt['payment']['status'] ?? 'completed'));
     $currency = $receipt['document']['currency'] ?? ($receipt['payment']['currency'] ?? 'NGN');
+    $lineItems = $receipt['lines'] ?? ($receipt['source']['items'] ?? []);
+    $documentMeta = $receipt['document']['meta'] ?? [];
+    $authenticity = $receipt['authenticity'] ?? [];
+    $watermark = $receipt['document']['watermark'] ?? 'AUTHENTIC RECEIPT';
+    $watermarkSecondary = $receipt['document']['watermark_secondary'] ?? strtoupper($status);
+    $documentBadges = collect($receipt['document']['badges'] ?? [])->filter()->values();
+    $hasQty = collect($lineItems)->contains(fn ($item) => isset($item['quantity']) || isset($item['qty']));
+    $hasUnit = collect($lineItems)->contains(fn ($item) => isset($item['unit_price']) || isset($item['rate']));
 
-    $formatMoney = function ($value) {
+    $formatMoney = static function ($value): string {
         $numeric = is_numeric($value) ? (float) $value : 0.0;
         return number_format($numeric, 2);
     };
 
-    $lineItems = $receipt['lines'] ?? ($receipt['source']['items'] ?? []);
-    $meta = $receipt['document']['meta'] ?? [];
+    $statusColor = in_array($status, ['failed', 'cancelled', 'reversed'], true)
+        ? '#be123c'
+        : (in_array($status, ['pending', 'processing', 'draft', 'issued', 'unpaid', 'partially_paid'], true) ? '#b45309' : '#0f766e');
+
+    $detailsRows = array_filter([
+        ['label' => 'Document No', 'value' => $receipt['document']['number'] ?? $receipt['payment']['receipt_number'] ?? null, 'mono' => true],
+        ['label' => 'Date', 'value' => $receipt['document']['date'] ?? $receipt['payment']['paid_at'] ?? $receipt['payment']['processed_at'] ?? null, 'mono' => false],
+        ['label' => 'Method', 'value' => $receipt['payment']['method'] ?? null, 'mono' => false],
+        ['label' => 'Reference', 'value' => $receipt['payment']['payment_reference'] ?? null, 'mono' => true],
+    ], fn ($row) => $row['value'] !== null && $row['value'] !== '');
+
+    $partyRows = array_filter([
+        ['label' => 'Payer', 'value' => $receipt['payer']['name'] ?? $receipt['payment']['payer_name'] ?? $receipt['recipient']['name'] ?? null],
+        ['label' => 'Recipient', 'value' => $receipt['recipient']['name'] ?? null],
+        ['label' => 'Source', 'value' => $receipt['source']['name'] ?? $receipt['source']['label'] ?? null],
+        ['label' => 'Academic', 'value' => trim(($receipt['academic']['term'] ?? '').' '.($receipt['academic']['year'] ?? '')) ?: null],
+    ], fn ($row) => $row['value'] !== null && $row['value'] !== '');
+
+    $totals = array_filter([
+        ['label' => 'Subtotal', 'value' => $receipt['document']['subtotal'] ?? null, 'negative' => false],
+        ['label' => 'Discount', 'value' => $receipt['document']['discount'] ?? null, 'negative' => true],
+        ['label' => 'Total', 'value' => $receipt['document']['total'] ?? null, 'negative' => false],
+        ['label' => 'Amount Paid', 'value' => $receipt['payment']['amount_paid'] ?? null, 'negative' => false],
+        ['label' => 'Balance', 'value' => $receipt['payment']['balance'] ?? null, 'negative' => false],
+    ], fn ($row) => $row['value'] !== null && $row['value'] !== '');
+
+    $authRows = array_filter([
+        ['label' => $authenticity['kind_label'] ?? 'Collection Type', 'value' => $authenticity['kind'] ?? null],
+        ['label' => $authenticity['code_label'] ?? 'Verification Code', 'value' => $authenticity['code'] ?? null],
+        ['label' => $authenticity['reference_label'] ?? 'Reference', 'value' => $authenticity['reference'] ?? null],
+        ['label' => $authenticity['transaction_label'] ?? 'Transaction', 'value' => $authenticity['transaction'] ?? null],
+        ['label' => $authenticity['generated_label'] ?? 'Generated At', 'value' => $authenticity['generated_at'] ?? null],
+    ], fn ($row) => $row['value'] !== null && $row['value'] !== '');
 @endphp
 
 <style>
-    .muted { color: #6b7280; }
-    .title { font-size: 18px; font-weight: 800; margin: 0; text-transform: uppercase; letter-spacing: 0.02em; }
-    .subtitle { margin: 4px 0 0; font-size: 11px; }
-    .badge { display: inline-block; padding: 4px 10px; border: 1px solid #cbd5e1; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-    .grid { width: 100%; border-collapse: collapse; margin-top: 14px; }
-    .grid td { vertical-align: top; width: 50%; }
-    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px; }
-    .card-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; margin: 0 0 8px; color: #111827; }
-    .row { width: 100%; border-collapse: collapse; }
-    .row td { padding: 4px 0; border-top: 1px dashed #e5e7eb; }
-    .row tr:first-child td { border-top: 0; padding-top: 0; }
-    .row td:last-child { text-align: right; font-weight: 700; }
-    .mono { font-family: "Courier New", Courier, monospace; }
+    .receipt-page {
+        position: relative;
+        border: 1px solid #dbe4ea;
+        border-radius: 16px;
+        padding: 18px 20px 16px;
+        overflow: hidden;
+        background: #ffffff;
+    }
 
-    .items { width: 100%; border-collapse: collapse; margin-top: 14px; border: 1px solid #e5e7eb; }
-    .items th { background: #f8fafc; color: #6b7280; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; text-align: left; padding: 9px 10px; border-bottom: 1px solid #e5e7eb; }
-    .items td { padding: 9px 10px; border-top: 1px solid #f1f5f9; }
+    .receipt-watermark {
+        position: absolute;
+        top: 44%;
+        left: 50%;
+        transform: translate(-50%, -50%) rotate(-30deg);
+        color: rgba(15, 118, 110, 0.055);
+        font-size: 54px;
+        line-height: 1;
+        font-weight: 900;
+        letter-spacing: 0.18em;
+        text-align: center;
+        text-transform: uppercase;
+        z-index: 0;
+        white-space: nowrap;
+    }
+
+    .receipt-watermark small {
+        display: block;
+        margin-top: 8px;
+        font-size: 14px;
+        letter-spacing: 0.36em;
+    }
+
+    .receipt-main {
+        position: relative;
+        z-index: 1;
+    }
+
+    .receipt-header {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 14px;
+        border-bottom: 1px solid #dbe4ea;
+    }
+
+    .receipt-header td {
+        vertical-align: top;
+        padding-bottom: 12px;
+    }
+
+    .brand-name {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 900;
+        text-transform: uppercase;
+        color: #0f172a;
+        letter-spacing: 0.03em;
+    }
+
+    .brand-meta {
+        margin: 3px 0 0;
+        font-size: 10px;
+        color: #64748b;
+        line-height: 1.5;
+    }
+
+    .title {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 900;
+        text-transform: uppercase;
+        color: #0f172a;
+        letter-spacing: 0.05em;
+        text-align: right;
+    }
+
+    .subtitle {
+        margin: 4px 0 0;
+        font-size: 10px;
+        color: #64748b;
+        line-height: 1.5;
+        text-align: right;
+    }
+
+    .badge-row {
+        margin-top: 8px;
+        text-align: right;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid #dbe4ea;
+        background: #ffffff;
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #0f172a;
+        margin-left: 6px;
+    }
+
+    .status-badge {
+        color: {{ $statusColor }};
+        border-color: {{ $statusColor }}33;
+        background: {{ $statusColor }}14;
+    }
+
+    .grid {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 10px;
+    }
+
+    .grid td {
+        vertical-align: top;
+        width: 50%;
+    }
+
+    .panel {
+        border: 1px solid #dbe4ea;
+        border-radius: 12px;
+        padding: 12px;
+        background: #f8fafc;
+    }
+
+    .panel-title {
+        margin: 0 0 8px;
+        font-size: 9px;
+        font-weight: 900;
+        color: #0f172a;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+    }
+
+    .meta-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .meta-table td {
+        padding: 5px 0;
+        border-top: 1px dashed #dbe4ea;
+        font-size: 10px;
+        color: #0f172a;
+    }
+
+    .meta-table tr:first-child td {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    .meta-table td:first-child {
+        color: #64748b;
+        font-weight: 700;
+        width: 42%;
+    }
+
+    .meta-table td:last-child {
+        text-align: right;
+        font-weight: 800;
+    }
+
+    .mono {
+        font-family: "Courier New", Courier, monospace;
+    }
+
+    .items {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 12px;
+        border: 1px solid #dbe4ea;
+        border-radius: 14px;
+        overflow: hidden;
+    }
+
+    .items th {
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 9px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 9px 10px;
+        border-bottom: 1px solid #dbe4ea;
+        text-align: left;
+    }
+
+    .items td {
+        padding: 10px;
+        border-top: 1px solid #eef2f6;
+        font-size: 10px;
+        color: #0f172a;
+        vertical-align: top;
+    }
+
+    .item-name {
+        display: block;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .item-description {
+        display: block;
+        margin-top: 4px;
+        font-size: 9px;
+        color: #64748b;
+        line-height: 1.45;
+    }
+
     .text-right { text-align: right; }
     .text-center { text-align: center; }
-    .totals { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    .totals td { padding: 3px 0; }
-    .totals td:last-child { text-align: right; font-weight: 800; }
-    .footer { margin-top: 18px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 10px; text-align: center; color: #6b7280; }
-    .spacer { height: 10px; }
-    .org-name { font-weight: 900; font-size: 14px; margin: 0; }
-    .org-meta { margin: 2px 0 0; font-size: 10px; }
-    .right { text-align: right; }
-    .nowrap { white-space: nowrap; }
+
+    .lower-grid {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0 10px;
+        margin-top: 10px;
+    }
+
+    .lower-grid td {
+        vertical-align: top;
+    }
+
+    .auth-grid {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 8px 8px;
+        margin: -8px;
+    }
+
+    .auth-box {
+        border: 1px solid #dbe4ea;
+        border-radius: 10px;
+        padding: 9px 10px;
+        background: #ffffff;
+    }
+
+    .auth-label {
+        display: block;
+        font-size: 8px;
+        color: #64748b;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        margin-bottom: 5px;
+    }
+
+    .auth-value {
+        display: block;
+        font-size: 10px;
+        color: #0f172a;
+        font-weight: 800;
+        line-height: 1.45;
+        word-wrap: break-word;
+    }
+
+    .auth-note {
+        margin-top: 10px;
+        border: 1px solid rgba(15, 118, 110, 0.18);
+        border-radius: 10px;
+        padding: 10px 11px;
+        background: rgba(15, 118, 110, 0.06);
+        color: #0f172a;
+        font-size: 10px;
+        line-height: 1.5;
+    }
+
+    .verify-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .verify-table td {
+        vertical-align: top;
+    }
+
+    .qr-box {
+        border: 1px solid #dbe4ea;
+        border-radius: 10px;
+        background: #ffffff;
+        padding: 8px;
+        text-align: center;
+    }
+
+    .qr-box svg {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .qr-caption {
+        margin-top: 6px;
+        font-size: 8px;
+        color: #64748b;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+    }
+
+    .verify-link {
+        margin-top: 8px;
+        font-size: 9px;
+        color: #64748b;
+        line-height: 1.45;
+        word-wrap: break-word;
+    }
+
+    .verify-link strong {
+        display: block;
+        color: #0f172a;
+        margin-bottom: 3px;
+    }
+
+    .totals {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .totals td {
+        padding: 5px 0;
+        font-size: 11px;
+        color: #0f172a;
+    }
+
+    .totals td:last-child {
+        text-align: right;
+        font-weight: 800;
+    }
+
+    .totals tr.featured td {
+        padding-top: 8px;
+        border-top: 1px solid #dbe4ea;
+        font-size: 12px;
+    }
+
+    .notes {
+        margin-top: 10px;
+        border: 1px solid #dbe4ea;
+        border-radius: 12px;
+        padding: 11px 12px;
+        background: #f8fafc;
+    }
+
+    .notes-title {
+        margin: 0 0 6px;
+        font-size: 9px;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        color: #0f172a;
+    }
+
+    .notes-body {
+        margin: 0;
+        font-size: 10px;
+        line-height: 1.55;
+        color: #0f172a;
+        white-space: pre-wrap;
+    }
+
+    .footer {
+        margin-top: 12px;
+        padding-top: 9px;
+        border-top: 1px solid #dbe4ea;
+        text-align: center;
+        color: #64748b;
+        font-size: 9px;
+        line-height: 1.55;
+    }
 </style>
 
-<table style="width: 100%; border-collapse: collapse;">
-    <tr>
-        <td style="vertical-align: top;">
-            <div class="org-name">{{ $receipt['organization']['name'] ?? config('app.name') }}</div>
-            @if (!empty($receipt['organization']['address']))
-                <div class="org-meta muted">{{ $receipt['organization']['address'] }}</div>
-            @endif
-            @if (!empty($receipt['organization']['email']) || !empty($receipt['organization']['phone']))
-                <div class="org-meta muted">
-                    {{ $receipt['organization']['email'] ?? '' }}
-                    {{ (!empty($receipt['organization']['email']) && !empty($receipt['organization']['phone'])) ? ' | ' : '' }}
-                    {{ $receipt['organization']['phone'] ?? '' }}
-                </div>
-            @endif
-        </td>
-        <td class="right" style="vertical-align: top;">
-            <div class="title">{{ $receipt['title'] ?? ($receipt['document']['title'] ?? 'Document') }}</div>
-            <div class="subtitle muted">
-                @if (!empty($receipt['document']['number']))
-                    <span class="mono">#{{ $receipt['document']['number'] }}</span>
-                @endif
-                @if (!empty($receipt['document']['date']))
-                    <span class="nowrap"> | {{ $receipt['document']['date'] }}</span>
-                @endif
-            </div>
-            <div style="margin-top: 8px;">
-                <span class="badge">{{ $status }}</span>
-            </div>
-        </td>
-    </tr>
-</table>
-
-<table class="grid">
-    <tr>
-        <td style="padding-right: 8px;">
-            <div class="card">
-                <div class="card-title">Details</div>
-                <table class="row">
-                    <tr>
-                        <td class="muted">Document No</td>
-                        <td class="mono">{{ $receipt['document']['number'] ?? $receipt['payment']['receipt_number'] ?? 'N/A' }}</td>
-                    </tr>
-                    @if (!empty($receipt['document']['date']) || !empty($receipt['payment']['paid_at']) || !empty($receipt['payment']['completed_at']) || !empty($receipt['payment']['processed_at']) || !empty($receipt['payment']['created_at']))
-                        <tr>
-                            <td class="muted">Date</td>
-                            <td>{{ $receipt['document']['date'] ?? $receipt['payment']['paid_at'] ?? $receipt['payment']['completed_at'] ?? $receipt['payment']['processed_at'] ?? $receipt['payment']['created_at'] }}</td>
-                        </tr>
-                    @endif
-                    @if (!empty($receipt['payment']['method']))
-                        <tr>
-                            <td class="muted">Method</td>
-                            <td>{{ $receipt['payment']['method'] }}</td>
-                        </tr>
-                    @endif
-                    @if (!empty($receipt['payment']['payment_reference']))
-                        <tr>
-                            <td class="muted">Reference</td>
-                            <td class="mono">{{ $receipt['payment']['payment_reference'] }}</td>
-                        </tr>
-                    @endif
-                    @foreach ($meta as $label => $value)
-                        @if (!is_null($value) && $value !== '')
-                            <tr>
-                                <td class="muted">{{ $label }}</td>
-                                <td>{{ $value }}</td>
-                            </tr>
-                        @endif
-                    @endforeach
-                </table>
-            </div>
-        </td>
-        <td style="padding-left: 8px;">
-            <div class="card">
-                <div class="card-title">Parties</div>
-                <table class="row">
-                    <tr>
-                        <td class="muted">Payer</td>
-                        <td>{{ $receipt['payer']['name'] ?? $receipt['payment']['payer_name'] ?? $receipt['recipient']['name'] ?? 'N/A' }}</td>
-                    </tr>
-                    @if (!empty($receipt['recipient']['name']))
-                        <tr>
-                            <td class="muted">Recipient</td>
-                            <td>{{ $receipt['recipient']['name'] }}</td>
-                        </tr>
-                    @endif
-                    @if (!empty($receipt['source']['name']))
-                        <tr>
-                            <td class="muted">Source</td>
-                            <td>{{ $receipt['source']['name'] }}</td>
-                        </tr>
-                    @endif
-                    @if (!empty($receipt['academic']['term']) || !empty($receipt['academic']['year']))
-                        <tr>
-                            <td class="muted">Academic</td>
-                            <td>{{ trim(($receipt['academic']['term'] ?? '') . ' ' . ($receipt['academic']['year'] ?? '')) }}</td>
-                        </tr>
-                    @endif
-                </table>
-            </div>
-        </td>
-    </tr>
-</table>
-
-@if (!empty($lineItems) && count($lineItems) > 0)
-    <table class="items">
-        <thead>
-            <tr>
-                <th>Item</th>
-                @php
-                    $hasQty = collect($lineItems)->contains(fn ($i) => isset($i['quantity']) || isset($i['qty']));
-                    $hasUnit = collect($lineItems)->contains(fn ($i) => isset($i['unit_price']) || isset($i['rate']));
-                @endphp
-                @if ($hasQty)
-                    <th class="text-center" style="width: 70px;">Qty</th>
-                @endif
-                @if ($hasUnit)
-                    <th class="text-right" style="width: 110px;">Unit</th>
-                @endif
-                <th class="text-right" style="width: 130px;">Amount</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach ($lineItems as $item)
-                @php
-                    $name = $item['name'] ?? $item['label'] ?? 'Item';
-                    $qty = $item['quantity'] ?? $item['qty'] ?? null;
-                    $unit = $item['unit_price'] ?? $item['rate'] ?? null;
-                    $amount = $item['amount'] ?? $item['total'] ?? null;
-                @endphp
-                <tr>
-                    <td>
-                        <div style="font-weight: 700;">{{ $name }}</div>
-                        @if (!empty($item['description']))
-                            <div class="muted" style="font-size: 10px;">{{ $item['description'] }}</div>
-                        @endif
-                    </td>
-                    @if ($hasQty)
-                        <td class="text-center">{{ is_null($qty) ? '-' : $qty }}</td>
-                    @endif
-                    @if ($hasUnit)
-                        <td class="text-right">{{ is_null($unit) ? '-' : $formatMoney($unit) }}</td>
-                    @endif
-                    <td class="text-right">{{ $currency }} {{ $formatMoney($amount ?? 0) }}</td>
-                </tr>
-            @endforeach
-        </tbody>
-    </table>
-@endif
-
-<table class="totals">
-    @if (isset($receipt['document']['subtotal']))
-        <tr>
-            <td class="muted">Subtotal</td>
-            <td>{{ $currency }} {{ $formatMoney($receipt['document']['subtotal']) }}</td>
-        </tr>
-    @endif
-    @if (isset($receipt['document']['discount']))
-        <tr>
-            <td class="muted">Discount</td>
-            <td>-{{ $currency }} {{ $formatMoney($receipt['document']['discount']) }}</td>
-        </tr>
-    @endif
-    @if (isset($receipt['document']['total']))
-        <tr>
-            <td class="muted">Total</td>
-            <td>{{ $currency }} {{ $formatMoney($receipt['document']['total']) }}</td>
-        </tr>
-    @endif
-    @if (isset($receipt['payment']['amount_paid']))
-        <tr>
-            <td class="muted">Paid</td>
-            <td>{{ $currency }} {{ $formatMoney($receipt['payment']['amount_paid']) }}</td>
-        </tr>
-    @endif
-    @if (isset($receipt['payment']['balance']))
-        <tr>
-            <td class="muted">Balance</td>
-            <td>{{ $currency }} {{ $formatMoney($receipt['payment']['balance']) }}</td>
-        </tr>
-    @endif
-</table>
-
-@if (!empty($receipt['payment']['notes']) || !empty($receipt['document']['notes']))
-    <div class="spacer"></div>
-    <div class="card">
-        <div class="card-title">Notes</div>
-        <div style="white-space: pre-wrap;">{{ $receipt['document']['notes'] ?? $receipt['payment']['notes'] }}</div>
+<div class="receipt-page">
+    <div class="receipt-watermark">
+        {{ $watermark }}
+        <small>{{ $watermarkSecondary }}</small>
     </div>
-@endif
 
-<div class="footer">
-    <div>This document was generated electronically and is valid without a physical signature.</div>
-    <div style="margin-top: 3px;">{{ $receipt['organization']['name'] ?? config('app.name') }}</div>
+    <div class="receipt-main">
+        <table class="receipt-header">
+            <tr>
+                <td>
+                    <div class="brand-name">{{ $receipt['organization']['name'] ?? config('app.name') }}</div>
+                    @if (!empty($receipt['organization']['address']))
+                        <div class="brand-meta">{{ $receipt['organization']['address'] }}</div>
+                    @endif
+                    @if (!empty($receipt['organization']['email']) || !empty($receipt['organization']['phone']))
+                        <div class="brand-meta">
+                            {{ $receipt['organization']['email'] ?? '' }}
+                            {{ (!empty($receipt['organization']['email']) && !empty($receipt['organization']['phone'])) ? ' • ' : '' }}
+                            {{ $receipt['organization']['phone'] ?? '' }}
+                        </div>
+                    @endif
+                </td>
+                <td style="text-align:right;">
+                    <div class="title">{{ $receipt['title'] ?? ($receipt['document']['title'] ?? 'Receipt') }}</div>
+                    @if (!empty($receipt['subtitle']))
+                        <div class="subtitle">{{ $receipt['subtitle'] }}</div>
+                    @endif
+                    <div class="badge-row">
+                        @if (!empty($receipt['document']['number']))
+                            <span class="badge">No: {{ $receipt['document']['number'] }}</span>
+                        @endif
+                        @foreach ($documentBadges as $badge)
+                            <span class="badge">{{ $badge }}</span>
+                        @endforeach
+                        <span class="badge status-badge">{{ strtoupper($status) }}</span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <table class="grid">
+            <tr>
+                <td style="padding-right:6px;">
+                    <div class="panel">
+                        <div class="panel-title">Document Details</div>
+                        <table class="meta-table">
+                            @foreach ($detailsRows as $row)
+                                <tr>
+                                    <td>{{ $row['label'] }}</td>
+                                    <td class="{{ !empty($row['mono']) ? 'mono' : '' }}">{{ $row['value'] }}</td>
+                                </tr>
+                            @endforeach
+                            @foreach ($documentMeta as $label => $value)
+                                @if ($value !== null && $value !== '')
+                                    <tr>
+                                        <td>{{ $label }}</td>
+                                        <td>{{ $value }}</td>
+                                    </tr>
+                                @endif
+                            @endforeach
+                        </table>
+                    </div>
+                </td>
+                <td style="padding-left:6px;">
+                    <div class="panel">
+                        <div class="panel-title">Parties & Context</div>
+                        <table class="meta-table">
+                            @foreach ($partyRows as $row)
+                                <tr>
+                                    <td>{{ $row['label'] }}</td>
+                                    <td>{{ $row['value'] }}</td>
+                                </tr>
+                            @endforeach
+                        </table>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        @if (!empty($lineItems))
+            <table class="items">
+                <thead>
+                    <tr>
+                        <th>Item Description</th>
+                        @if ($hasQty)
+                            <th class="text-center" style="width:60px;">Qty</th>
+                        @endif
+                        @if ($hasUnit)
+                            <th class="text-right" style="width:100px;">Unit Price</th>
+                        @endif
+                        <th class="text-right" style="width:120px;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($lineItems as $item)
+                        @php
+                            $qty = $item['quantity'] ?? $item['qty'] ?? null;
+                            $unit = $item['unit_price'] ?? $item['rate'] ?? null;
+                            $amount = $item['amount'] ?? $item['total'] ?? 0;
+                        @endphp
+                        <tr>
+                            <td>
+                                <span class="item-name">{{ $item['name'] ?? $item['label'] ?? 'Item' }}</span>
+                                @if (!empty($item['description']))
+                                    <span class="item-description">{{ $item['description'] }}</span>
+                                @endif
+                            </td>
+                            @if ($hasQty)
+                                <td class="text-center">{{ $qty ?? '—' }}</td>
+                            @endif
+                            @if ($hasUnit)
+                                <td class="text-right">{{ $unit === null ? '—' : $currency.' '.$formatMoney($unit) }}</td>
+                            @endif
+                            <td class="text-right">{{ $currency }} {{ $formatMoney($amount) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+
+        <table class="lower-grid">
+            <tr>
+                <td style="padding-right:6px; width:58%;">
+                    <div class="panel">
+                        <div class="panel-title">{{ $authenticity['headline'] ?? 'Authenticity Markers' }}</div>
+                        <table class="verify-table">
+                            <tr>
+                                @if (!empty($authenticity['qr_svg']))
+                                    <td style="width: 132px; padding-right: 8px;">
+                                        <div class="qr-box">
+                                            {!! $authenticity['qr_svg'] !!}
+                                            <div class="qr-caption">Scan to Verify</div>
+                                        </div>
+                                    </td>
+                                @endif
+                                <td>
+                                    <table class="auth-grid">
+                                        @foreach ($authRows as $row)
+                                            <tr>
+                                                <td class="auth-box">
+                                                    <span class="auth-label">{{ $row['label'] }}</span>
+                                                    <span class="auth-value">{{ $row['value'] }}</span>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </table>
+                                    @if (!empty($authenticity['verify_url']))
+                                        <div class="verify-link">
+                                            <strong>Verification URL</strong>
+                                            {{ $authenticity['verify_url'] }}
+                                        </div>
+                                    @endif
+                                </td>
+                            </tr>
+                        </table>
+                        @if (!empty($authenticity['note']))
+                            <div class="auth-note">{{ $authenticity['note'] }}</div>
+                        @endif
+                    </div>
+                </td>
+                <td style="padding-left:6px; width:42%;">
+                    <div class="panel">
+                        <div class="panel-title">Financial Summary</div>
+                        <table class="totals">
+                            @foreach ($totals as $row)
+                                <tr class="{{ $row['label'] === 'Total' || $row['label'] === 'Amount Paid' ? 'featured' : '' }}">
+                                    <td>{{ $row['label'] }}</td>
+                                    <td>{{ $row['negative'] ? '-' : '' }}{{ $currency }} {{ $formatMoney($row['value']) }}</td>
+                                </tr>
+                            @endforeach
+                        </table>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        @if (!empty($receipt['payment']['notes']) || !empty($receipt['document']['notes']))
+            <div class="notes">
+                <div class="notes-title">Notes</div>
+                <p class="notes-body">{{ $receipt['document']['notes'] ?? $receipt['payment']['notes'] }}</p>
+            </div>
+        @endif
+
+        <div class="footer">
+            <div>{{ $receipt['organization']['name'] ?? config('app.name') }} • Unified E-Receipt Template</div>
+            <div>This document was generated electronically and is valid without a physical signature or stamp.</div>
+        </div>
+    </div>
 </div>
-

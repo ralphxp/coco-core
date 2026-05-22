@@ -48,9 +48,12 @@ class ThrottlingMiddleware
         // Add rate limit headers
         if (method_exists($response, 'header')) {
             $remaining = RateLimiter::remaining($key, $maxAttempts);
+            $retryAfter = RateLimiter::availableIn($key);
+            $resetAt = $retryAfter > 0 ? (time() + $retryAfter) : time();
             $response->header('X-RateLimit-Remaining', $remaining);
             $response->header('X-RateLimit-Limit', $maxAttempts);
-            $response->header('X-RateLimit-Reset', RateLimiter::availableAt($key));
+            // `availableAt` is not a public facade method; compute a unix timestamp from `availableIn`.
+            $response->header('X-RateLimit-Reset', $resetAt);
         }
 
         return $response;
