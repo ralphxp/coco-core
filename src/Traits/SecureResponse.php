@@ -11,7 +11,7 @@ trait SecureResponse
 {
     protected function secureResponse(mixed $data, string $userId): string
     {
-        $payload = is_array($data) ? $data : ['data' => $data];
+        $payload = \is_array($data) ? $data : ['data' => $data];
 
         return app(CSecure::class)->secureResponse($payload, $userId);
     }
@@ -21,11 +21,12 @@ trait SecureResponse
         string $message = 'Operation completed successfully',
         int $statusCode = 200,
         string $userId,
-        array $headers = []
+        array $headers = [],
+        ?string $sessionKey = null
     ): JsonResponse {
         $secure = app(CSecure::class);
-        $payload = is_array($data) ? $data : ['data' => $data];
-        $envelope = $secure->jsonEnvelope($payload, $userId, $message, $statusCode);
+        $payload = \is_array($data) ? $data : ['data' => $data];
+        $envelope = $secure->jsonEnvelope($payload, $userId, $message, $statusCode, $sessionKey);
 
         return response()->json($envelope, $statusCode, array_merge([
             'X-CSecure' => '1',
@@ -37,7 +38,8 @@ trait SecureResponse
         int $statusCode = 400,
         array $errors = [],
         string $userId,
-        array $headers = []
+        array $headers = [],
+        ?string $sessionKey = null
     ): JsonResponse {
         $secure = app(CSecure::class);
         $envelope = [
@@ -48,7 +50,7 @@ trait SecureResponse
             'payload' => $secure->secureResponse([
                 'errors' => $errors,
                 'status_code' => $statusCode,
-            ], $userId),
+            ], $userId, $sessionKey),
         ];
 
         return response()->json($envelope, $statusCode, array_merge([
@@ -63,13 +65,29 @@ trait SecureResponse
         return $request->boolean('secure');
     }
 
+    /**
+     * Reads the user ID from the X-Secure-Key header (preferred — not exposed in URL logs)
+     * then falls back to the authenticated user.
+     */
     protected function resolveSecureResponseUserId(?Request $request = null): ?string
     {
         $request ??= request();
 
-        $userId = (string) ($request->query('secure_key') ?: $request->input('secure_key') ?: auth()->id() ?: '');
+        $userId = (string) ($request->header('X-Secure-Key') ?: auth()->id() ?: '');
 
         return $userId !== '' ? $userId : null;
+    }
+
+    /**
+     * Returns the session-scoped key from the _csk cookie, or null if absent.
+     * When present this is passed to CSecure so the master secret is never used client-side.
+     */
+    protected function resolveSessionKey(?Request $request = null): ?string
+    {
+        $request ??= request();
+        $key = $request->cookie('_csk');
+
+        return ($key !== null && $key !== '') ? (string) $key : null;
     }
 
     protected function respondWithSecurity(
@@ -95,7 +113,7 @@ trait SecureResponse
             );
         }
 
-        return $this->secureSuccess($data, $message, $statusCode, $userId, $headers);
+        return $this->secureSuccess($data, $message, $statusCode, $userId, $headers, $this->resolveSessionKey($request));
     }
 
     protected function respondErrorWithSecurity(
@@ -121,7 +139,7 @@ trait SecureResponse
             );
         }
 
-        return $this->secureError($message, $statusCode, $errors, $userId, $headers);
+        return $this->secureError($message, $statusCode, $errors, $userId, $headers, $this->resolveSessionKey($request));
     }
 
     protected function plainSuccessResponse(
@@ -146,7 +164,7 @@ trait SecureResponse
         array $errors = []
     ): JsonResponse {
         if (property_exists($this, 'response') && $this->response instanceof CoreJsonResponse) {
-            return $this->response->error($message, $statusCode, $errors);
+            return $this->response->error($message, $statusCode, 'GENERIC_ERROR', $errors);
         }
 
         return response()->json([

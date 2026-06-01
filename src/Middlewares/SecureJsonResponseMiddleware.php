@@ -28,27 +28,31 @@ class SecureJsonResponseMiddleware
 
         $responseData = $response->getData(true);
 
-        if (is_array($responseData) && ($responseData['secure'] ?? false) === true && isset($responseData['payload'])) {
+        if (\is_array($responseData) && ($responseData['secure'] ?? false) === true && isset($responseData['payload'])) {
             return $response;
         }
 
-        $userId = (string) ($request->query('secure_key') ?: $request->input('secure_key') ?: $request->user()?->getAuthIdentifier() ?: '');
+        // Prefer X-Secure-Key header — keeps userId out of URL query strings and server logs.
+        $userId = (string) ($request->header('X-Secure-Key') ?: $request->user()?->getAuthIdentifier() ?: '');
 
         if ($userId === '') {
             return response()->json([
                 'success' => false,
-                'message' => 'A secure_key or authenticated user is required for secure response.',
+                'message' => 'An authenticated user or X-Secure-Key header is required for secure response.',
                 'errors' => [
                     'secure_key' => ['A secure key could not be resolved for this request.'],
                 ],
             ], 422);
         }
 
-        $message = is_array($responseData) ? (string) ($responseData['message'] ?? 'Operation completed successfully') : 'Operation completed successfully';
+        // Use session-scoped key from _csk cookie when available.
+        $sessionKey = $request->cookie('_csk') ?: null;
+
+        $message = \is_array($responseData) ? (string) ($responseData['message'] ?? 'Operation completed successfully') : 'Operation completed successfully';
         $statusCode = $response->getStatusCode();
 
         return response()->json(
-            $this->secure->jsonEnvelope(is_array($responseData) ? $responseData : ['data' => $responseData], $userId, $message, $statusCode),
+            $this->secure->jsonEnvelope(\is_array($responseData) ? $responseData : ['data' => $responseData], $userId, $message, $statusCode, $sessionKey),
             $statusCode,
             array_merge($response->headers->allPreserveCaseWithoutCookies(), [
                 'X-CSecure' => '1',
