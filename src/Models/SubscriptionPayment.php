@@ -18,6 +18,7 @@ class SubscriptionPayment extends Model
         'subscription_id',
         'organization_id',
         'payment_reference',
+        'receipt_number',
         'payment_method',
         'payment_provider',
         'amount',
@@ -44,6 +45,41 @@ class SubscriptionPayment extends Model
         'payment_data' => 'array',
         'meta_data' => 'array'
     ];
+
+    protected static function booted(): void
+    {
+        // Every completed payment gets a short, human-readable receipt number (e.g. ILM-2026-3BE1A5).
+        static::saving(function (SubscriptionPayment $payment) {
+            if ($payment->status === 'completed' && blank($payment->receipt_number)) {
+                $payment->assignReceiptNumber();
+            }
+        });
+    }
+
+    /**
+     * Derive the receipt number from the gateway reference: PREFIX-YEAR-HASH.
+     * The hash is lengthened on the rare collision so the number stays unique.
+     */
+    public function assignReceiptNumber(): string
+    {
+        $prefix = strtoupper((string) config('coco.subscription_payment.receipt_prefix', 'ILM'));
+        $year = ($this->paid_at ?? $this->updated_at ?? now())->format('Y');
+        $hash = strtoupper(hash('sha256', (string) ($this->payment_reference ?: $this->getKey() ?: uniqid('', true))));
+
+        for ($length = 6; $length <= 16; $length += 2) {
+            $candidate = "{$prefix}-{$year}-".substr($hash, 0, $length);
+            $taken = static::query()
+                ->where('receipt_number', $candidate)
+                ->when($this->exists, fn ($query) => $query->whereKeyNot($this->getKey()))
+                ->exists();
+
+            if (! $taken) {
+                return $this->receipt_number = $candidate;
+            }
+        }
+
+        return $this->receipt_number = "{$prefix}-{$year}-".substr($hash, 0, 24);
+    }
 
     /**
      * Get the subscription that this payment belongs to.
@@ -155,7 +191,7 @@ class SubscriptionPayment extends Model
     /**
      * Mark payment as failed.
      */
-    public function markAsFailed(string $reason = null): bool
+    public function markAsFailed(?string $reason = null): bool
     {
         $this->status = 'failed';
         $this->failure_reason = $reason;

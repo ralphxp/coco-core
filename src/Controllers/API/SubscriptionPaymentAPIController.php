@@ -47,6 +47,10 @@ class SubscriptionPaymentAPIController extends BaseController
                 $query->where('payment_method', $request->payment_method);
             }
 
+            if ($request->filled('receipt_number')) {
+                $query->where('receipt_number', strtoupper(trim((string) $request->receipt_number)));
+            }
+
             // Pagination
             $perPage = $request->get('per_page', 15);
             $payments = $query->orderBy('created_at', 'desc')->paginate($perPage);

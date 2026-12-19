@@ -8,7 +8,7 @@ class GenerateCSecureKeysCommand extends Command
 {
     protected $signature = 'csecure:generate-key {--show : Only display the generated key without writing to .env}';
 
-    protected $description = 'Generate matching CS_SERVER_SECRET_KEY and VITE_CS_SERVER_SECRET_KEY values';
+    protected $description = 'Generate the CS_SERVER_SECRET_KEY (server only; browsers get per-session keys via the _csk cookie)';
 
     public function handle(): int
     {
@@ -16,7 +16,6 @@ class GenerateCSecureKeysCommand extends Command
 
         if ($this->option('show')) {
             $this->line("CS_SERVER_SECRET_KEY={$key}");
-            $this->line("VITE_CS_SERVER_SECRET_KEY={$key}");
 
             return self::SUCCESS;
         }
@@ -37,7 +36,8 @@ class GenerateCSecureKeysCommand extends Command
         }
 
         $contents = $this->upsertEnvValue($contents, 'CS_SERVER_SECRET_KEY', $key);
-        $contents = $this->upsertEnvValue($contents, 'VITE_CS_SERVER_SECRET_KEY', $key);
+        // Older versions also wrote a VITE_ copy, which Vite builds into the public JavaScript. Remove it.
+        $contents = (string) preg_replace('/^VITE_CS_SERVER_SECRET_KEY=.*\R?/m', '', $contents);
 
         if (file_put_contents($envPath, $contents) === false) {
             $this->error('Unable to write updated keys to .env.');
@@ -45,10 +45,8 @@ class GenerateCSecureKeysCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info('CSecure keys generated successfully.');
-        $this->line("CS_SERVER_SECRET_KEY={$key}");
-        $this->line("VITE_CS_SERVER_SECRET_KEY={$key}");
-        $this->warn('If config is cached, run php artisan config:clear.');
+        $this->info('CS_SERVER_SECRET_KEY written to .env.');
+        $this->warn('If config is cached, run php artisan config:clear. Rebuild front-end assets if an old VITE_ key was removed.');
 
         return self::SUCCESS;
     }

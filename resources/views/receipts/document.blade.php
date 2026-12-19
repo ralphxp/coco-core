@@ -3,102 +3,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $receipt['document']['number'] ?? $receipt['payment']['receipt_number'] ?? ($receipt['title'] ?? 'Receipt') }}</title>
+    @php
+        $docNumber = $receipt['document']['number'] ?? $receipt['payment']['receipt_number'] ?? null;
+        if (is_string($docNumber) && preg_match('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', $docNumber)) {
+            $docNumber = null;
+        }
+        $docTitle = $receipt['title'] ?? $receipt['document']['title'] ?? 'Receipt';
+    @endphp
+    <title>{{ $docNumber ? $docTitle.' · '.$docNumber : $docTitle }}</title>
     <style>
-        body {
-            margin: 0;
-            background: #edf2f7;
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-            color: #1f2937;
-        }
+        body { margin: 0; background: #fafaf8; color: #181817; font-family: Arial, Helvetica, sans-serif; -webkit-font-smoothing: antialiased; }
+        .toolbar { position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 28px; background: rgba(250, 250, 248, .88); border-bottom: 1px solid #e5e5e0; backdrop-filter: blur(12px); }
+        .toolbar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .toolbar-mark { display: inline-grid; flex: 0 0 auto; width: 28px; height: 28px; place-items: center; border-radius: 7px; background: #151515; color: #fff; font-size: 16px; font-weight: 700; }
+        .toolbar-title { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 600; letter-spacing: -.3px; text-overflow: ellipsis; white-space: nowrap; }
+        .toolbar-title span { color: #999992; font-weight: 400; }
+        .toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+        .btn { display: inline-flex; align-items: center; border: 1px solid #181817; border-radius: 7px; padding: 9px 15px; background: #181817; color: #fff; font: 600 13px Arial, Helvetica, sans-serif; text-decoration: none; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+        .btn:hover { background: #000; }
+        .btn-light { border-color: #e5e5e0; background: #fff; color: #181817; }
+        .btn-light:hover { border-color: #181817; background: #fff; }
+        .btn[disabled] { opacity: .6; cursor: wait; }
+        .frame { max-width: 960px; margin: 32px auto; padding: 0 20px 40px; }
+        .receipt-shell { overflow: hidden; border: 1px solid #e5e5e0; border-radius: 12px; background: #fff; box-shadow: 0 24px 60px -28px rgba(24, 24, 23, .25); }
 
-        .toolbar {
-            position: sticky;
-            top: 0;
-            z-index: 10;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            padding: 16px 24px;
-            background: rgba(15, 23, 42, 0.92);
-            backdrop-filter: blur(10px);
-        }
-
-        .toolbar-title {
-            color: #fff;
-            font-weight: 700;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-            max-width: 60vw;
-        }
-
-        .toolbar-actions {
-            display: flex;
-            gap: 12px;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-        }
-
-        .btn {
-            text-decoration: none;
-            border: 0;
-            border-radius: 10px;
-            padding: 10px 16px;
-            font-weight: 600;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        .btn-light {
-            background: #fff;
-            color: #0f172a;
-        }
-
-        .btn-primary {
-            background: #0f766e;
-            color: #fff;
-        }
-
-        .btn[disabled] {
-            opacity: 0.7;
-            cursor: wait;
-        }
-
-        .frame {
-            max-width: 980px;
-            margin: 24px auto;
-            padding: 0 20px 32px;
-        }
-
-        .receipt-shell {
-            border-radius: 20px;
-            overflow: hidden;
-            box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+        @media (max-width: 640px) {
+            .toolbar { padding: 10px 12px; gap: 10px; }
+            .toolbar-mark { display: none; }
+            .toolbar-title { font-size: 13px; }
+            .toolbar-title span { display: none; }
+            .toolbar-actions { flex-wrap: nowrap; gap: 6px; }
+            .btn { padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+            .frame { margin: 12px auto; padding: 0 10px 20px; }
         }
 
         @media print {
+            body { background: #fff; }
             .toolbar { display: none; }
             .frame { max-width: none; margin: 0; padding: 0; }
-            .receipt-shell { box-shadow: none; border-radius: 0; }
+            .receipt-shell { border: 0; border-radius: 0; box-shadow: none; }
         }
     </style>
 </head>
 <body>
     <div class="toolbar">
-        <div class="toolbar-title">
-            {{ $receipt['title'] ?? $receipt['document']['title'] ?? 'Receipt' }}
-            @if (!empty($receipt['document']['number']) || !empty($receipt['payment']['receipt_number']))
-                — {{ $receipt['document']['number'] ?? $receipt['payment']['receipt_number'] }}
-            @endif
+        <div class="toolbar-brand">
+            <span class="toolbar-mark">i</span>
+            <div class="toolbar-title">{{ $docTitle }}@if ($docNumber) <span>· {{ $docNumber }}</span>@endif</div>
         </div>
         <div class="toolbar-actions">
             @if (!empty($backUrl))
                 <a href="{{ $backUrl }}" class="btn btn-light">Back</a>
             @endif
             <button type="button" class="btn btn-light" id="downloadReceiptPdfBtn">Export PDF</button>
-            <button type="button" class="btn btn-primary" onclick="window.print()">Print</button>
+            <button type="button" class="btn" onclick="window.print()">Print</button>
         </div>
     </div>
 
@@ -113,7 +71,7 @@
         (function() {
             const button = document.getElementById('downloadReceiptPdfBtn');
             const target = document.getElementById('receiptPdfTarget');
-            const filename = @json(($filenameBase ?? 'receipt').'-'.($receipt['document']['number'] ?? $receipt['payment']['receipt_number'] ?? 'document').'.pdf');
+            const filename = @json(($filenameBase ?? 'receipt').'-'.($docNumber ?? 'document').'.pdf');
 
             if (!button || !target || typeof window.html2pdf !== 'function') {
                 return;
